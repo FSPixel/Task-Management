@@ -1,0 +1,3253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Dashboard - IT Support Engineer</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js untuk Visualisasi Data -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons untuk Ikon Modern -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- jsPDF & AutoTable untuk Ekspor PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+    <!-- SheetJS (XLSX) untuk Ekspor Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        /* Custom Scrollbar & Animasi Halus */
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .modal-backdrop {
+            background-color: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(2px);
+            animation: fadeIn 0.18s ease-out;
+        }
+        .modal-panel {
+            animation: slideUp 0.22s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        /* Transisi & Tooltip Sidebar */
+        .sidebar-transition {
+            transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @media (min-width: 1024px) {
+            body.sidebar-collapsed .desktop-sidebar {
+                width: 4.75rem;
+            }
+            body.sidebar-collapsed .desktop-main-wrapper {
+                padding-left: 4.75rem;
+            }
+            body.sidebar-collapsed .sidebar-label,
+            body.sidebar-collapsed .sidebar-brand-text,
+            body.sidebar-collapsed .sidebar-section-title {
+                display: none;
+            }
+            body.sidebar-collapsed .sidebar-nav-item {
+                justify-content: center;
+                padding-left: 0.75rem;
+                padding-right: 0.75rem;
+            }
+            body.sidebar-collapsed .sidebar-nav-item:hover .sidebar-tooltip,
+            body.sidebar-collapsed .sidebar-nav-item:focus-visible .sidebar-tooltip {
+                opacity: 1;
+                visibility: visible;
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Backdrop Drawer Mobile Sidebar -->
+    <div id="mobile-sidebar-backdrop" onclick="closeMobileSidebar()" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs lg:hidden transition-opacity"></div>
+
+    <!-- =====================================================================
+         SIDEBAR NAVIGASI UTAMA (DESKTOP & MOBILE DRAWER)
+    ====================================================================== -->
+    <aside id="app-sidebar" aria-label="Sidebar Navigasi Utama"
+        class="desktop-sidebar sidebar-transition fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col -translate-x-full lg:translate-x-0 shadow-lg lg:shadow-none">
+        
+        <!-- Header Brand Sidebar -->
+        <div class="h-16 px-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="p-2 bg-blue-600 text-white rounded-xl shadow-xs shadow-blue-200 shrink-0">
+                    <i data-lucide="server-cog" class="w-5 h-5"></i>
+                </div>
+                <div class="sidebar-brand-text min-w-0">
+                    <span class="block text-sm font-bold text-slate-900 truncate">Task Management</span>
+                </div>
+            </div>
+
+            <!-- Tombol Ciutkan Sidebar (Desktop) -->
+            <button type="button" id="sidebar-collapse-btn" onclick="toggleDesktopSidebar()" title="Ciutkan / Perluas Sidebar" aria-label="Ciutkan atau perluas sidebar"
+                class="hidden lg:inline-flex p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                <i id="sidebar-collapse-icon" data-lucide="panel-left-close" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Tombol Tutup Drawer (Mobile) -->
+            <button type="button" onclick="closeMobileSidebar()" title="Tutup Menu" aria-label="Tutup menu navigasi"
+                class="lg:hidden p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Daftar Menu Navigasi (Urutan: Dashboard, Task, Analitik, Kategori) -->
+        <div class="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto overflow-x-visible custom-scrollbar">
+            <p class="sidebar-section-title px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Menu Utama
+            </p>
+
+            <nav aria-label="Menu Utama" class="space-y-1">
+                <!-- 1. Dashboard -->
+                <button type="button" id="nav-btn-dashboard" onclick="switchView('dashboard')" aria-current="page"
+                    class="sidebar-nav-item group relative w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold rounded-xl bg-blue-50 text-blue-700 transition focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <span class="nav-active-bar absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-blue-600 transition-opacity opacity-100"></span>
+                    <i data-lucide="layout-dashboard" class="w-5 h-5 shrink-0"></i>
+                    <span class="sidebar-label truncate">Dashboard</span>
+                    <span role="tooltip" class="sidebar-tooltip pointer-events-none opacity-0 invisible -translate-x-1 transition-all duration-150 hidden lg:block fixed left-20 z-50 px-2.5 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-lg shadow-md whitespace-nowrap">
+                        Dashboard
+                    </span>
+                </button>
+
+                <!-- 2. Task -->
+                <button type="button" id="nav-btn-tasks" onclick="switchView('tasks')"
+                    class="sidebar-nav-item group relative w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <span class="nav-active-bar absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-blue-600 transition-opacity opacity-0"></span>
+                    <i data-lucide="check-square" class="w-5 h-5 shrink-0"></i>
+                    <span class="sidebar-label truncate">Task</span>
+                    <span role="tooltip" class="sidebar-tooltip pointer-events-none opacity-0 invisible -translate-x-1 transition-all duration-150 hidden lg:block fixed left-20 z-50 px-2.5 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-lg shadow-md whitespace-nowrap">
+                        Task
+                    </span>
+                </button>
+
+                <!-- 3. Analitik -->
+                <button type="button" id="nav-btn-analytics" onclick="switchView('analytics')"
+                    class="sidebar-nav-item group relative w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <span class="nav-active-bar absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-blue-600 transition-opacity opacity-0"></span>
+                    <i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0"></i>
+                    <span class="sidebar-label truncate">Analitik</span>
+                    <span role="tooltip" class="sidebar-tooltip pointer-events-none opacity-0 invisible -translate-x-1 transition-all duration-150 hidden lg:block fixed left-20 z-50 px-2.5 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-lg shadow-md whitespace-nowrap">
+                        Analitik
+                    </span>
+                </button>
+
+                <!-- 4. Kategori -->
+                <button type="button" id="nav-btn-categories" onclick="switchView('categories')"
+                    class="sidebar-nav-item group relative w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <span class="nav-active-bar absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-blue-600 transition-opacity opacity-0"></span>
+                    <i data-lucide="tags" class="w-5 h-5 shrink-0"></i>
+                    <span class="sidebar-label truncate">Kategori</span>
+                    <span role="tooltip" class="sidebar-tooltip pointer-events-none opacity-0 invisible -translate-x-1 transition-all duration-150 hidden lg:block fixed left-20 z-50 px-2.5 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-lg shadow-md whitespace-nowrap">
+                        Kategori
+                    </span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Footer Info Koneksi Google Sheets / Lokal di Sidebar -->
+        <div class="p-3 border-t border-slate-100 shrink-0">
+            <div class="sidebar-label px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-[11px] text-slate-500 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="storage-mode-badge" class="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span>Google Sheets Sync</span>
+                    </span>
+                    <button type="button" onclick="syncFromBackend(true)" title="Sinkronkan ulang dari Google Sheets" class="p-1 text-slate-400 hover:text-blue-600 rounded transition cursor-pointer">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <p id="storage-mode-desc" class="text-[10px] leading-relaxed text-slate-500">Terhubung ke backend Google Apps Script.</p>
+                <a id="open-sheet-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 pt-0.5">
+                    <span>Buka Google Sheet</span>
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         WRAPPER KONTEN UTAMA (HEADER + MAIN + FOOTER)
+    ====================================================================== -->
+    <div class="desktop-main-wrapper sidebar-transition min-h-screen flex flex-col lg:pl-64 w-full">
+
+        <!-- =================================================================
+             1. HEADER TOPBAR (TANPA DUPLIKASI MENU NAVIGASI)
+        ================================================================== -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+            <div class="w-full max-w-none px-4 sm:px-6 lg:px-6 pt-4">
+                <!-- Top Row: Tombol Menu Mobile, Judul, Tanggal & Tombol Tambah Task -->
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4">
+                    <div class="flex items-center gap-3">
+                        <!-- Hamburger Button untuk Mobile Drawer -->
+                        <button type="button" onclick="openMobileSidebar()" aria-label="Buka menu navigasi"
+                            class="lg:hidden p-2.5 text-slate-600 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 rounded-xl transition focus:outline-none focus:ring-2 focus:ring-blue-500 shrink-0 cursor-pointer">
+                            <i data-lucide="menu" class="w-5 h-5"></i>
+                        </button>
+
+                        <div>
+                            <div class="flex items-center gap-2.5 flex-wrap">
+                                <h1 id="page-header-title" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Task Dashboard</h1>
+                                <span id="sync-spinner-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                                    <i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i>
+                                    <span>Menyinkronkan...</span>
+                                </span>
+                            </div>
+                            <p id="current-date-display" class="text-xs sm:text-sm text-slate-500 mt-0.5 flex items-center gap-1.5">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span>Memuat tanggal...</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex items-center gap-2.5 self-start sm:self-auto">
+                        <button type="button" onclick="openTaskModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition shadow-xs shadow-blue-200 cursor-pointer">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            <span>Tambah Task</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search Bar & Filter Dinamis (Khusus tampilan Dashboard) -->
+                <div id="dashboard-filter-bar" class="py-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                    <!-- Search Input -->
+                    <div class="sm:col-span-2 lg:col-span-5 relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <input type="text" id="search-input" placeholder="Cari nama task, deskripsi, atau kategori..." 
+                            class="w-full pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition">
+                        <button type="button" id="clear-search-btn" onclick="clearSearch()" title="Hapus pencarian" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Filter Status -->
+                    <div class="lg:col-span-2">
+                        <select id="filter-status" aria-label="Filter Status" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer">
+                            <option value="ALL">Semua Status</option>
+                            <option value="Plan">Plan</option>
+                            <option value="To Do">To Do</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Done">Done</option>
+                            <option value="Blocked">Blocked</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter Prioritas -->
+                    <div class="lg:col-span-2">
+                        <select id="filter-priority" aria-label="Filter Prioritas" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer">
+                            <option value="ALL">Semua Prioritas</option>
+                            <option value="Urgent">Urgent</option>
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter Kategori (Diisi Dinamis dari localStorage) -->
+                    <div class="sm:col-span-2 lg:col-span-3 flex gap-2">
+                        <select id="filter-category" aria-label="Filter Kategori" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer">
+                            <option value="ALL">Semua Kategori</option>
+                        </select>
+                        <button type="button" onclick="resetAllFilters()" title="Reset semua filter" class="px-3 py-2 text-slate-500 bg-slate-100 hover:bg-slate-200 hover:text-slate-700 rounded-xl transition shrink-0 cursor-pointer">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- =================================================================
+             MAIN CONTENT
+        ================================================================== -->
+        <main class="flex-1 w-full max-w-none px-4 sm:px-6 lg:px-6 py-6">
+
+            <!-- =============================================================
+                 VIEW 1: DASHBOARD UTAMA
+            ============================================================== -->
+            <div id="view-dashboard" class="space-y-6">
+                <!-- 1. RINGKASAN STATISTIK (6 KARTU) -->
+                <section aria-label="Ringkasan Statistik Task">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                        <!-- Total Task -->
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-slate-500">Total Task</span>
+                                <div class="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
+                                    <i data-lucide="layers" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <p id="stat-total" class="text-2xl font-bold text-slate-900">0</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Semua pekerjaan</p>
+                            </div>
+                        </div>
+
+                        <!-- Task Selesai -->
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-slate-500">Selesai (Done)</span>
+                                <div class="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <p id="stat-done" class="text-2xl font-bold text-emerald-600">0</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Task tuntas</p>
+                            </div>
+                        </div>
+
+                        <!-- Sedang Dikerjakan -->
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-slate-500">In Progress</span>
+                                <div class="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
+                                    <i data-lucide="loader-2" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <p id="stat-progress" class="text-2xl font-bold text-blue-600">0</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Sedang berjalan</p>
+                            </div>
+                        </div>
+
+                        <!-- Tertunda / To Do / Plan -->
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-slate-500">Plan / To Do</span>
+                                <div class="p-1.5 bg-slate-100 text-slate-600 rounded-lg">
+                                    <i data-lucide="clock" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <p id="stat-todo" class="text-2xl font-bold text-slate-700">0</p>
+                                <p id="stat-blocked-note" class="text-[11px] text-slate-400 mt-0.5">0 Blocked</p>
+                            </div>
+                        </div>
+
+                        <!-- Overdue -->
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-slate-500">Overdue</span>
+                                <div class="p-1.5 bg-rose-50 text-rose-600 rounded-lg">
+                                    <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <p id="stat-overdue" class="text-2xl font-bold text-rose-600">0</p>
+                                <p class="text-[11px] text-rose-400 mt-0.5">Melewati deadline</p>
+                            </div>
+                        </div>
+
+                        <!-- Persentase Selesai -->
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-slate-500">Penyelesaian</span>
+                                <div class="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg">
+                                    <i data-lucide="trending-up" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <div class="flex items-baseline gap-1">
+                                    <p id="stat-percentage" class="text-2xl font-bold text-indigo-600">0%</p>
+                                </div>
+                                <div class="w-full bg-slate-100 rounded-full h-1.5 mt-1.5 overflow-hidden">
+                                    <div id="stat-progress-bar" class="bg-indigo-600 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. VISUALISASI TREN & PERINGATAN DEADLINE -->
+                <section aria-label="Visualisasi Data Task" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <!-- Chart Penyelesaian Mingguan -->
+                    <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h2 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                                    <i data-lucide="activity" class="w-4 h-4 text-blue-600"></i>
+                                    Tren Task Selesai (4 Minggu Terakhir)
+                                </h2>
+                                <p class="text-xs text-slate-400 mt-0.5">Berdasarkan tanggal penyelesaian atau target minggu berjalan</p>
+                            </div>
+                        </div>
+                        <div class="relative h-52 w-full">
+                            <canvas id="chart-weekly"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Highlight Task Mendekati Deadline & Overdue -->
+                    <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="bell-ring" class="w-4 h-4 text-amber-500"></i>
+                                Perhatian Deadline & Overdue
+                            </h2>
+                            <span id="urgent-deadline-count" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                                0 Task
+                            </span>
+                        </div>
+                        <div id="deadline-highlight-list" class="flex-1 overflow-y-auto max-h-52 space-y-2.5 pr-1 custom-scrollbar">
+                            <!-- Diisi otomatis via JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. DAFTAR TASK UTAMA -->
+                <section aria-label="Daftar Task" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                    <!-- Header Tabel / Daftar Task -->
+                    <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/50">
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="text-base font-bold text-slate-900">Daftar Task Operasional</h2>
+                            <span id="filtered-task-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-700">0 task</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="sort-tasks" class="text-xs font-medium text-slate-500">Urutkan:</label>
+                            <select id="sort-tasks" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer">
+                                <option value="dueDateAsc">Deadline Terdekat</option>
+                                <option value="priorityDesc">Prioritas Tertinggi</option>
+                                <option value="newest">Terbaru Dibuat</option>
+                                <option value="status">Status Pengerjaan</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Tampilan Desktop: Tabel -->
+                    <div class="hidden lg:block overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3.5 px-5 w-2/5">Nama Task &amp; Deskripsi</th>
+                                    <th class="py-3.5 px-4">Kategori</th>
+                                    <th class="py-3.5 px-4">Prioritas</th>
+                                    <th class="py-3.5 px-4">Status</th>
+                                    <th class="py-3.5 px-4">Due Date</th>
+                                    <th class="py-3.5 px-5 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="task-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi otomatis via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Tampilan Mobile & Tablet: Card Grid -->
+                    <div id="task-card-list" class="lg:hidden p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <!-- Diisi otomatis via JS -->
+                    </div>
+
+                    <!-- Empty State Daftar Task -->
+                    <div id="empty-task-state" class="hidden py-14 px-4 text-center">
+                        <div class="mx-auto w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+                            <i data-lucide="inbox" class="w-7 h-7"></i>
+                        </div>
+                        <h3 class="text-base font-semibold text-slate-800">Tidak ada task ditemukan</h3>
+                        <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">
+                            Belum ada task yang sesuai dengan pencarian atau filter Anda. Coba reset filter atau tambahkan task baru.
+                        </p>
+                        <div class="mt-4 flex justify-center gap-2.5">
+                            <button type="button" onclick="resetAllFilters()" class="px-4 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                                Reset Filter
+                            </button>
+                            <button type="button" onclick="openTaskModal()" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer">
+                                + Tambah Task
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- =============================================================
+                 VIEW 2: MENU NAVIGASI TASK (DAFTAR TASK SELESAI & EKSPOR)
+            ============================================================== -->
+            <div id="view-tasks" class="hidden space-y-6">
+                <!-- Header & Filter Task Selesai -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2.5 flex-wrap">
+                                <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                    <i data-lucide="check-square" class="w-5 h-5 text-emerald-600"></i>
+                                    Daftar Task Selesai
+                                </h2>
+                                <span id="completed-tasks-count-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    0 task selesai
+                                </span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                                Riwayat seluruh pekerjaan yang telah tuntas dikerjakan beserta opsi ekspor laporan PDF dan Excel.
+                            </p>
+                        </div>
+
+                        <!-- Tombol Ekspor PDF & Excel -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div id="completed-export-loading" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-blue-50 text-blue-700">
+                                <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>
+                                <span id="completed-export-loading-text">Menyiapkan file...</span>
+                            </div>
+                            <button type="button" onclick="exportCompletedTasks('pdf')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                                <span>Ekspor PDF</span>
+                            </button>
+                            <button type="button" onclick="exportCompletedTasks('excel')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                                <span>Ekspor Excel (.xlsx)</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bar Pencarian & Filter Task Selesai -->
+                    <div class="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                        <!-- Search Judul Task -->
+                        <div class="sm:col-span-2 lg:col-span-3 relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
+                            </div>
+                            <input type="text" id="done-search-input" placeholder="Cari judul task selesai..."
+                                class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition">
+                            <button type="button" id="done-clear-search-btn" onclick="clearCompletedSearch()" title="Hapus pencarian" class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Filter Kategori -->
+                        <div class="lg:col-span-2">
+                            <select id="done-filter-category" aria-label="Filter Kategori Task Selesai" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer">
+                                <option value="ALL">Semua Kategori</option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Prioritas -->
+                        <div class="lg:col-span-2">
+                            <select id="done-filter-priority" aria-label="Filter Prioritas Task Selesai" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer">
+                                <option value="ALL">Semua Prioritas</option>
+                                <option value="Urgent">Urgent</option>
+                                <option value="High">High</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Low">Low</option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Rentang Tanggal Selesai -->
+                        <div class="sm:col-span-2 lg:col-span-3 flex items-center gap-1.5">
+                            <input type="date" id="done-date-start" aria-label="Tanggal Selesai Mulai" title="Tanggal Selesai Dari"
+                                class="w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                            <span class="text-xs text-slate-400 shrink-0">s/d</span>
+                            <input type="date" id="done-date-end" aria-label="Tanggal Selesai Akhir" title="Tanggal Selesai Sampai"
+                                class="w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                        </div>
+
+                        <!-- Urutkan & Reset -->
+                        <div class="sm:col-span-2 lg:col-span-2 flex items-center gap-1.5">
+                            <select id="done-sort-order" aria-label="Urutkan Tanggal Selesai" class="w-full px-2.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer">
+                                <option value="completedDesc">Selesai: Terbaru</option>
+                                <option value="completedAsc">Selesai: Terlama</option>
+                            </select>
+                            <button type="button" onclick="resetCompletedFilters()" title="Reset filter task selesai" class="p-2 text-slate-500 bg-slate-100 hover:bg-slate-200 hover:text-slate-700 rounded-xl transition shrink-0 cursor-pointer">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kontainer Tabel / Kartu Task Selesai -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                    <div class="hidden lg:block overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3.5 px-5 w-2/5">Judul Task</th>
+                                    <th class="py-3.5 px-4">Kategori</th>
+                                    <th class="py-3.5 px-4">Prioritas</th>
+                                    <th class="py-3.5 px-4">Tanggal Dibuat</th>
+                                    <th class="py-3.5 px-4">Tanggal Selesai</th>
+                                    <th class="py-3.5 px-5 text-right">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="completed-task-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                    <div id="completed-task-card-list" class="lg:hidden p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+                    <div id="empty-completed-task-state" class="hidden py-14 px-4 text-center">
+                        <div class="mx-auto w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+                            <i data-lucide="check-circle" class="w-7 h-7"></i>
+                        </div>
+                        <h3 class="text-base font-semibold text-slate-800">Belum ada task selesai</h3>
+                        <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">
+                            Tidak ditemukan task berstatus Done yang sesuai dengan kriteria filter Anda.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =============================================================
+                 VIEW 3: HALAMAN ANALITIK
+            ============================================================== -->
+            <div id="view-analytics" class="hidden space-y-6">
+                <!-- Filter Periode & Export CSV -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h2 class="text-base sm:text-lg font-bold text-slate-900">Analitik &amp; Performa Task</h2>
+                                <span id="analytics-active-period-label" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                                    Periode: 30 Hari Terakhir
+                                </span>
+                                <span id="analytics-timezone-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-slate-100 text-slate-600">
+                                    <i data-lucide="globe" class="w-3 h-3"></i>
+                                    <span>Zona Waktu Lokal</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" data-period="7d" onclick="setAnalyticsPeriod('7d')" class="analytics-period-btn px-3.5 py-2 text-xs font-semibold rounded-xl transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200">7 Hari</button>
+                            <button type="button" data-period="30d" onclick="setAnalyticsPeriod('30d')" class="analytics-period-btn px-3.5 py-2 text-xs font-semibold rounded-xl transition cursor-pointer bg-blue-600 text-white shadow-2xs">30 Hari</button>
+                            <button type="button" data-period="90d" onclick="setAnalyticsPeriod('90d')" class="analytics-period-btn px-3.5 py-2 text-xs font-semibold rounded-xl transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200">90 Hari</button>
+                            <button type="button" data-period="custom" onclick="setAnalyticsPeriod('custom')" class="analytics-period-btn px-3.5 py-2 text-xs font-semibold rounded-xl transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200">Kustom</button>
+                            <button type="button" onclick="exportAnalyticsCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>CSV</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="analytics-custom-range-box" class="hidden pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+                        <input type="date" id="analytics-start-date" class="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                        <span class="text-xs text-slate-400">s/d</span>
+                        <input type="date" id="analytics-end-date" class="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                        <button type="button" onclick="applyCustomAnalyticsRange()" class="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer">Terapkan</button>
+                    </div>
+
+                    <div id="analytics-error-banner" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                        <span id="analytics-error-text">Terjadi kesalahan.</span>
+                    </div>
+                </div>
+
+                <!-- 6 Kartu Ringkasan Analitik (Klik untuk Drill-Down) -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                    <button type="button" onclick="openAnalyticsDrilldown('all')" class="text-left bg-white p-4 rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-xs transition cursor-pointer">
+                        <span class="text-xs font-medium text-slate-500">Total Task</span>
+                        <p id="analytics-total-all" class="text-2xl font-bold text-slate-900 mt-2">0</p>
+                        <p class="text-[11px] text-blue-600 mt-1">Klik untuk detail &rarr;</p>
+                    </button>
+                    <button type="button" onclick="openAnalyticsDrilldown('7d')" class="text-left bg-white p-4 rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-xs transition cursor-pointer">
+                        <span class="text-xs font-medium text-slate-500">Task 7 Hari</span>
+                        <p id="analytics-total-7d" class="text-2xl font-bold text-slate-900 mt-2">0</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Dibuat 7 hari terakhir</p>
+                    </button>
+                    <button type="button" onclick="openAnalyticsDrilldown('30d')" class="text-left bg-white p-4 rounded-2xl border border-slate-200/80 hover:border-blue-300 shadow-xs transition cursor-pointer">
+                        <span class="text-xs font-medium text-slate-500">Task 30 Hari</span>
+                        <p id="analytics-total-30d" class="text-2xl font-bold text-slate-900 mt-2">0</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Dibuat 30 hari terakhir</p>
+                    </button>
+                    <button type="button" onclick="openAnalyticsDrilldown('period_done')" class="text-left bg-white p-4 rounded-2xl border border-slate-200/80 hover:border-emerald-300 shadow-xs transition cursor-pointer">
+                        <span class="text-xs font-medium text-slate-500">Task Selesai</span>
+                        <p id="analytics-period-done" class="text-2xl font-bold text-emerald-600 mt-2">0</p>
+                        <p class="text-[11px] text-emerald-600 mt-1">Klik lihat selesai &rarr;</p>
+                    </button>
+                    <button type="button" onclick="openAnalyticsDrilldown('period_overdue')" class="text-left bg-white p-4 rounded-2xl border border-slate-200/80 hover:border-rose-300 shadow-xs transition cursor-pointer">
+                        <span class="text-xs font-medium text-slate-500">Overdue</span>
+                        <p id="analytics-period-overdue" class="text-2xl font-bold text-rose-600 mt-2">0</p>
+                        <p class="text-[11px] text-rose-600 mt-1">Klik lihat terlambat &rarr;</p>
+                    </button>
+                    <button type="button" onclick="openAnalyticsDrilldown('period_all')" class="text-left bg-white p-4 rounded-2xl border border-slate-200/80 hover:border-indigo-300 shadow-xs transition cursor-pointer">
+                        <span class="text-xs font-medium text-slate-500">Completion Rate</span>
+                        <p id="analytics-period-rate" class="text-2xl font-bold text-indigo-600 mt-2">0%</p>
+                        <div class="w-full bg-slate-100 rounded-full h-1.5 mt-1.5 overflow-hidden">
+                            <div id="analytics-period-rate-bar" class="bg-indigo-600 h-1.5 rounded-full" style="width: 0%"></div>
+                        </div>
+                        <p id="analytics-sub-rate" class="text-[10px] text-slate-400 mt-1">0 / 0 task</p>
+                    </button>
+                </div>
+
+                <!-- Grafik Tren Dibuat vs Diselesaikan -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Tren Task Dibuat vs Diselesaikan</h3>
+                            <p class="text-xs text-slate-500">Perbandingan laju pekerjaan masuk dan penyelesaian pada periode terpilih</p>
+                        </div>
+                        <div id="analytics-trend-balance-badge" class="px-3 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700"></div>
+                    </div>
+                    <div id="analytics-trend-empty" class="hidden py-10 text-center text-xs text-slate-400">Tidak ada aktivitas task pada rentang tanggal ini.</div>
+                    <div id="analytics-trend-canvas-wrap" class="relative h-64 w-full">
+                        <canvas id="analytics-chart-trend"></canvas>
+                    </div>
+                </div>
+
+                <!-- Grid 2 Kolom: Distribusi Status, Kategori & Prioritas -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <h3 class="text-sm font-bold text-slate-900 mb-1">Distribusi Status</h3>
+                        <p class="text-xs text-slate-400 mb-3">Klik segmen grafik untuk membuka daftar task</p>
+                        <div id="analytics-status-empty" class="hidden py-10 text-center text-xs text-slate-400">Belum ada data status.</div>
+                        <div id="analytics-status-canvas-wrap" class="relative h-60 w-full">
+                            <canvas id="analytics-chart-status"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <h3 class="text-sm font-bold text-slate-900 mb-1">Distribusi Kategori (Top 6)</h3>
+                        <p class="text-xs text-slate-400 mb-3">Klik batang kategori untuk membuka daftar task</p>
+                        <div id="analytics-category-empty" class="hidden py-10 text-center text-xs text-slate-400">Belum ada data kategori.</div>
+                        <div id="analytics-category-canvas-wrap" class="relative h-60 w-full">
+                            <canvas id="analytics-chart-category"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <h3 class="text-sm font-bold text-slate-900 mb-1">Distribusi Prioritas</h3>
+                        <p class="text-xs text-slate-400 mb-3">Klik batang prioritas untuk melihat detail task</p>
+                        <div id="analytics-priority-empty" class="hidden py-10 text-center text-xs text-slate-400">Belum ada data prioritas.</div>
+                        <div id="analytics-priority-canvas-wrap" class="relative h-56 w-full">
+                            <canvas id="analytics-chart-priority"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daftar Task Perlu Perhatian & Task Aging -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Task yang Perlu Perhatian (Overdue &amp; Task Aging)</h3>
+                            <p class="text-xs text-slate-500">Task melewati deadline atau status tidak berubah lebih dari 7 / 14 hari</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" data-watch="all" onclick="setAnalyticsWatchlistFilter('all')" class="watch-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white transition cursor-pointer">Semua (<span id="watch-count-all">0</span>)</button>
+                            <button type="button" data-watch="overdue" onclick="setAnalyticsWatchlistFilter('overdue')" class="watch-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">Overdue (<span id="watch-count-overdue">0</span>)</button>
+                            <button type="button" data-watch="aging7" onclick="setAnalyticsWatchlistFilter('aging7')" class="watch-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">&gt; 7 Hari (<span id="watch-count-aging7">0</span>)</button>
+                            <button type="button" data-watch="aging14" onclick="setAnalyticsWatchlistFilter('aging14')" class="watch-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">&gt; 14 Hari (<span id="watch-count-aging14">0</span>)</button>
+                        </div>
+                    </div>
+                    <div id="analytics-attention-list" class="divide-y divide-slate-100"></div>
+                </div>
+            </div>
+
+            <!-- =============================================================
+                 VIEW 4: MENU MANAJEMEN KATEGORI
+            ============================================================== -->
+            <div id="view-categories" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Form Tambah / Edit Kategori -->
+                    <div class="lg:col-span-5 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <h2 id="cat-form-title" class="text-base font-bold text-slate-900 mb-1">Tambah Kategori Baru</h2>
+                        <p class="text-xs text-slate-500 mb-4">Kelola label kategori pekerjaan untuk pengelompokan task yang rapi.</p>
+
+                        <form onsubmit="handleCategoryFormSubmit(event)" class="space-y-4">
+                            <input type="hidden" id="edit-cat-id">
+                            <div>
+                                <label for="cat-name-input" class="block text-xs font-semibold text-slate-700 mb-1">Nama Kategori <span class="text-rose-500">*</span></label>
+                                <input type="text" id="cat-name-input" placeholder="Contoh: Cloud & Server"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                            </div>
+                            <div>
+                                <label for="cat-color-input" class="block text-xs font-semibold text-slate-700 mb-1">Warna Label</label>
+                                <select id="cat-color-input" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"></select>
+                            </div>
+
+                            <div id="cat-form-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                                <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                                <span id="cat-form-error-text">Error validasi.</span>
+                            </div>
+
+                            <div class="pt-2 flex items-center gap-2">
+                                <button type="submit" id="cat-submit-btn" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer">
+                                    Tambah
+                                </button>
+                                <button type="button" id="cancel-edit-cat-btn" onclick="resetCategoryForm()" class="hidden px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                                    Batal Edit
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Daftar Kategori Tersedia -->
+                    <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900">Daftar Kategori Tersedia</h3>
+                            <span id="total-categories-count" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-700">0 kategori</span>
+                        </div>
+                        <div id="category-list-container" class="divide-y divide-slate-100"></div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Footer Sederhana -->
+        <footer class="bg-white border-t border-slate-200 mt-10">
+            <div class="w-full max-w-none px-4 sm:px-6 lg:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+                <p id="footer-storage-label">IT Support Task Management Dashboard &bull; Terintegrasi dengan Google Apps Script &amp; Sheets</p>
+                <button type="button" onclick="confirmResetDemoData()" class="text-slate-400 hover:text-blue-600 underline transition cursor-pointer">
+                    Reset ke Data Contoh Awal
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =====================================================================
+         MODAL 1: TAMBAH / EDIT TASK
+    ====================================================================== -->
+    <div id="task-modal" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden modal-panel my-auto">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-blue-100 text-blue-600 rounded-xl">
+                        <i data-lucide="clipboard-edit" class="w-5 h-5"></i>
+                    </div>
+                    <h3 id="task-modal-title" class="text-lg font-bold text-slate-900">Tambah Task Baru</h3>
+                </div>
+                <button type="button" onclick="closeTaskModal()" class="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body (Form) -->
+            <form id="task-form" onsubmit="handleTaskSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="task-id">
+
+                <!-- Nama Task -->
+                <div>
+                    <label for="task-title" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Nama Task <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text" id="task-title" placeholder="Contoh: Install printer laserjet di divisi Finance"
+                        class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition">
+                    <p id="err-task-title" class="hidden text-xs text-rose-600 mt-1 flex items-center gap-1">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                        <span>Nama task wajib diisi.</span>
+                    </p>
+                </div>
+
+                <!-- Deskripsi Singkat -->
+                <div>
+                    <label for="task-desc" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Deskripsi Singkat
+                    </label>
+                    <textarea id="task-desc" rows="2" placeholder="Detail pekerjaan, lokasi ruangan, nomor tiket, atau catatan teknis..."
+                        class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition"></textarea>
+                </div>
+
+                <!-- Kategori + Tombol Quick Add Kategori -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="task-category" class="block text-xs font-semibold text-slate-700">
+                            Kategori <span class="text-rose-500">*</span>
+                        </label>
+                        <button type="button" onclick="navigateToCategoriesFromTaskModal()" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer">
+                            <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                            <span>Kelola di Menu Kategori</span>
+                        </button>
+                    </div>
+                    <select id="task-category" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer">
+                        <!-- Diisi dinamis -->
+                    </select>
+                    <p id="err-task-category" class="hidden text-xs text-rose-600 mt-1 flex items-center gap-1">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                        <span>Silakan pilih kategori task.</span>
+                    </p>
+                </div>
+
+                <!-- Grid 2 Kolom: Prioritas & Status -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="task-priority" class="block text-xs font-semibold text-slate-700 mb-1">Prioritas</label>
+                        <select id="task-priority" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                            <option value="Urgent">Urgent</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="task-status" class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                        <select id="task-status" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition cursor-pointer">
+                            <option value="Plan">Plan</option>
+                            <option value="To Do" selected>To Do</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Done">Done</option>
+                            <option value="Blocked">Blocked</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Target Selesai (Due Date) -->
+                <div>
+                    <label for="task-due-date" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Target Selesai (Due Date) <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="date" id="task-due-date"
+                        class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition">
+                    <p id="err-task-due-date" class="hidden text-xs text-rose-600 mt-1 flex items-center gap-1">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                        <span>Tanggal target selesai wajib diisi.</span>
+                    </p>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeTaskModal()" class="px-4 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm shadow-blue-200 transition cursor-pointer">
+                        Simpan Task
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL 2: DRILL-DOWN ANALITIK
+    ====================================================================== -->
+    <div id="drilldown-modal" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden modal-panel my-auto">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 id="drilldown-modal-title" class="text-base sm:text-lg font-bold text-slate-900">Detail Task</h3>
+                        <span id="drilldown-modal-count" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-700">0 task</span>
+                    </div>
+                    <p id="drilldown-modal-subtitle" class="text-xs text-slate-500 mt-0.5">Daftar task terkait metrik yang dipilih</p>
+                </div>
+                <button type="button" onclick="closeDrilldownModal()" class="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="drilldown-modal-body" class="px-6 py-2 max-h-[65vh] overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
+                <!-- Diisi via JS -->
+            </div>
+            <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex justify-end">
+                <button type="button" onclick="closeDrilldownModal()" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL 3: KONFIRMASI HAPUS / MIGRASI KATEGORI
+    ====================================================================== -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden modal-panel">
+            <div class="p-6 space-y-4">
+                <div class="flex items-start gap-3.5">
+                    <div class="p-2.5 bg-rose-100 text-rose-600 rounded-xl shrink-0">
+                        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900">Konfirmasi Tindakan</h3>
+                        <p id="confirm-modal-message" class="text-xs sm:text-sm text-slate-600 leading-relaxed">Apakah Anda yakin?</p>
+                    </div>
+                </div>
+
+                <!-- Pilihan Migrasi Task saat Kategori Dihapus -->
+                <div id="category-migration-box" class="hidden p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl space-y-2">
+                    <label for="migration-target-category" class="block text-xs font-semibold text-amber-900">
+                        Pindahkan task terdampak ke kategori:
+                    </label>
+                    <select id="migration-target-category" class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-amber-300 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 cursor-pointer">
+                        <!-- Diisi JS -->
+                    </select>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="button" id="confirm-action-btn" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition cursor-pointer">
+                        Ya, Lanjutkan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         JAVASCRIPT APPLICATION LOGIC
+    ====================================================================== -->
+    <script>
+        // =====================================================================
+        // 1. KONSTANTA, WARNA, & DATA CONTOH AWAL
+        // =====================================================================
+        const STORAGE_KEYS = {
+            TASKS: 'itsupport_tasks_v3',
+            CATEGORIES: 'itsupport_categories_v3',
+            SIDEBAR_COLLAPSED: 'itsupport_sidebar_collapsed_v1'
+        };
+
+        const UNCATEGORIZED_ID = 'cat_uncategorized';
+
+        const COLOR_OPTIONS = [
+            { key: 'blue', label: 'Biru (Blue)', badgeBg: 'bg-blue-50', badgeText: 'text-blue-700', badgeBorder: 'border-blue-200', dot: 'bg-blue-500', hex: '#3b82f6' },
+            { key: 'cyan', label: 'Cyan / Tosca', badgeBg: 'bg-cyan-50', badgeText: 'text-cyan-700', badgeBorder: 'border-cyan-200', dot: 'bg-cyan-500', hex: '#06b6d4' },
+            { key: 'emerald', label: 'Hijau (Emerald)', badgeBg: 'bg-emerald-50', badgeText: 'text-emerald-700', badgeBorder: 'border-emerald-200', dot: 'bg-emerald-500', hex: '#10b981' },
+            { key: 'amber', label: 'Kuning / Amber', badgeBg: 'bg-amber-50', badgeText: 'text-amber-700', badgeBorder: 'border-amber-200', dot: 'bg-amber-500', hex: '#f59e0b' },
+            { key: 'rose', label: 'Merah (Rose)', badgeBg: 'bg-rose-50', badgeText: 'text-rose-700', badgeBorder: 'border-rose-200', dot: 'bg-rose-500', hex: '#f43f5e' },
+            { key: 'indigo', label: 'Indigo', badgeBg: 'bg-indigo-50', badgeText: 'text-indigo-700', badgeBorder: 'border-indigo-200', dot: 'bg-indigo-500', hex: '#6366f1' },
+            { key: 'purple', label: 'Ungu (Purple)', badgeBg: 'bg-purple-50', badgeText: 'text-purple-700', badgeBorder: 'border-purple-200', dot: 'bg-purple-500', hex: '#a855f7' },
+            { key: 'slate', label: 'Abu-abu (Slate)', badgeBg: 'bg-slate-100', badgeText: 'text-slate-700', badgeBorder: 'border-slate-200', dot: 'bg-slate-500', hex: '#64748b' }
+        ];
+
+        const INITIAL_CATEGORIES = [
+            { id: 'cat_it_support', name: 'IT Support', color: 'blue', icon: 'headset' },
+            { id: 'cat_network', name: 'Network', color: 'cyan', icon: 'wifi' },
+            { id: 'cat_maintenance', name: 'Maintenance', color: 'amber', icon: 'wrench' },
+            { id: 'cat_instalasi', name: 'Instalasi', color: 'indigo', icon: 'hard-drive-download' },
+            { id: 'cat_dokumentasi', name: 'Dokumentasi', color: 'emerald', icon: 'file-text' },
+            { id: 'cat_security', name: 'Security', color: 'rose', icon: 'shield-check' },
+            { id: 'cat_admin', name: 'Admin', color: 'purple', icon: 'key-round' }
+        ];
+
+        function getRelativeDateStr(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function getRelativeISO(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            return d.toISOString();
+        }
+
+        function createSeedTasks() {
+            return [
+                {
+                    id: 'task_101',
+                    title: 'Troubleshoot internet cabang',
+                    description: 'Koneksi VPN & internet kantor cabang Selatan putus-nyambung sejak pagi, cek router Mikrotik & ISP.',
+                    categoryId: 'cat_network',
+                    priority: 'Urgent',
+                    status: 'In Progress',
+                    dueDate: getRelativeDateStr(0),
+                    createdAt: getRelativeISO(-2),
+                    statusUpdatedAt: getRelativeISO(-1),
+                    completedAt: null
+                },
+                {
+                    id: 'task_102',
+                    title: 'Cek CCTV tidak merekam',
+                    description: 'NVR lantai 2 menampilkan peringatan HDD penuh dan tidak menyimpan rekaman 2 hari terakhir.',
+                    categoryId: 'cat_maintenance',
+                    priority: 'High',
+                    status: 'To Do',
+                    dueDate: getRelativeDateStr(-2),
+                    createdAt: getRelativeISO(-18),
+                    statusUpdatedAt: getRelativeISO(-16),
+                    completedAt: null
+                },
+                {
+                    id: 'task_103',
+                    title: 'Install printer di Finance',
+                    description: 'Instalasi driver printer network HP LaserJet Pro & sharing IP static untuk 4 staf Finance.',
+                    categoryId: 'cat_instalasi',
+                    priority: 'Medium',
+                    status: 'Done',
+                    dueDate: getRelativeDateStr(-1),
+                    createdAt: getRelativeISO(-5),
+                    statusUpdatedAt: getRelativeISO(-1),
+                    completedAt: getRelativeDateStr(-1)
+                },
+                {
+                    id: 'task_104',
+                    title: 'Backup server harian',
+                    description: 'Verifikasi log incremental backup database ERP & file server ke NAS Synology.',
+                    categoryId: 'cat_maintenance',
+                    priority: 'High',
+                    status: 'Done',
+                    dueDate: getRelativeDateStr(0),
+                    createdAt: getRelativeISO(-3),
+                    statusUpdatedAt: getRelativeISO(0),
+                    completedAt: getRelativeDateStr(0)
+                },
+                {
+                    id: 'task_105',
+                    title: 'Buat laporan incident mingguan',
+                    description: 'Rekapitulasi tiket helpdesk, downtime jaringan, dan SLA penyelesaian minggu ini untuk manajemen.',
+                    categoryId: 'cat_dokumentasi',
+                    priority: 'Medium',
+                    status: 'To Do',
+                    dueDate: getRelativeDateStr(2),
+                    createdAt: getRelativeISO(-6),
+                    statusUpdatedAt: getRelativeISO(-6),
+                    completedAt: null
+                },
+                {
+                    id: 'task_106',
+                    title: 'Reset password user',
+                    description: 'Reset akun Active Directory & email Microsoft 365 untuk 3 karyawan divisi Marketing.',
+                    categoryId: 'cat_admin',
+                    priority: 'Low',
+                    status: 'Done',
+                    dueDate: getRelativeDateStr(-3),
+                    createdAt: getRelativeISO(-10),
+                    statusUpdatedAt: getRelativeISO(-3),
+                    completedAt: getRelativeDateStr(-3)
+                },
+                {
+                    id: 'task_107',
+                    title: 'Update antivirus endpoint',
+                    description: 'Push definisi patch keamanan & agent antivirus terbaru ke 45 workstation Windows.',
+                    categoryId: 'cat_security',
+                    priority: 'High',
+                    status: 'In Progress',
+                    dueDate: getRelativeDateStr(1),
+                    createdAt: getRelativeISO(-12),
+                    statusUpdatedAt: getRelativeISO(-9),
+                    completedAt: null
+                },
+                {
+                    id: 'task_108',
+                    title: 'Setup laptop user baru',
+                    description: 'Join domain, install Office, VPN client, Slack, dan konfigurasi email untuk karyawan baru HRD.',
+                    categoryId: 'cat_it_support',
+                    priority: 'Medium',
+                    status: 'Blocked',
+                    dueDate: getRelativeDateStr(3),
+                    createdAt: getRelativeISO(-22),
+                    statusUpdatedAt: getRelativeISO(-15),
+                    completedAt: null
+                },
+                {
+                    id: 'task_109',
+                    title: 'Perencanaan upgrade switch core',
+                    description: 'Menyusun topologi dan kebutuhan port untuk migrasi switch core lantai 1 bulan depan.',
+                    categoryId: 'cat_network',
+                    priority: 'Medium',
+                    status: 'Plan',
+                    dueDate: getRelativeDateStr(10),
+                    createdAt: getRelativeISO(-1),
+                    statusUpdatedAt: getRelativeISO(-1),
+                    completedAt: null
+                }
+            ];
+        }
+
+        // =====================================================================
+        // 2. STATE APLIKASI & PENYIMPANAN GOOGLE APPS SCRIPT / FALLBACK LOKAL
+        // =====================================================================
+        let tasks = [];
+        let categories = [];
+        let activeView = 'dashboard';
+        let isAppsScriptEnv = (typeof google !== 'undefined' && google.script && google.script.run);
+        let isSyncing = false;
+        let chartInstances = {
+            status: null,
+            priority: null,
+            category: null,
+            weekly: null
+        };
+        let analyticsState = {
+            period: '30d',
+            customStart: '',
+            customEnd: '',
+            watchlistFilter: 'all'
+        };
+        let analyticsCharts = {
+            trend: null,
+            status: null,
+            category: null,
+            priority: null
+        };
+
+        function setSyncLoading(loading) {
+            isSyncing = loading;
+            const badge = document.getElementById('sync-spinner-badge');
+            if (badge) badge.classList.toggle('hidden', !loading);
+        }
+
+        function updateStorageModeIndicator(sheetUrl = '') {
+            const badge = document.getElementById('storage-mode-badge');
+            const desc = document.getElementById('storage-mode-desc');
+            const link = document.getElementById('open-sheet-link');
+            const footerLabel = document.getElementById('footer-storage-label');
+
+            if (isAppsScriptEnv) {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 font-semibold text-emerald-700';
+                    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Google Sheets Sync</span>';
+                }
+                if (desc) desc.textContent = 'Data tersimpan real-time di Google Sheets.';
+                if (link && sheetUrl) {
+                    link.href = sheetUrl;
+                    link.classList.remove('hidden');
+                }
+                if (footerLabel) {
+                    footerLabel.innerHTML = 'IT Support Task Dashboard &bull; Database aktif di <strong>Google Sheets (Apps Script)</strong>';
+                }
+            } else {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 font-semibold text-amber-700';
+                    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Mode Preview Lokal</span>';
+                }
+                if (desc) desc.textContent = 'Menunggu deployment Apps Script (menggunakan localStorage).';
+                if (footerLabel) {
+                    footerLabel.innerHTML = 'IT Support Task Dashboard &bull; Preview lokal (<code class="px-1 py-0.5 bg-slate-100 rounded">localStorage</code>)';
+                }
+            }
+        }
+
+        function callServer(methodName, args = []) {
+            return new Promise((resolve, reject) => {
+                if (!isAppsScriptEnv) {
+                    reject(new Error('NOT_APPS_SCRIPT'));
+                    return;
+                }
+                let runner = google.script.run
+                    .withSuccessHandler(res => resolve(res))
+                    .withFailureHandler(err => reject(err));
+                runner[methodName](...args);
+            });
+        }
+
+        function applyBackendResponse(res) {
+            if (!res || !res.success) {
+                throw new Error((res && res.error) || 'Terjadi kesalahan saat memproses data di server.');
+            }
+            categories = Array.isArray(res.categories) ? res.categories : [];
+            tasks = Array.isArray(res.tasks) ? res.tasks : [];
+            saveLocalBackup();
+            if (res.spreadsheetUrl) {
+                updateStorageModeIndicator(res.spreadsheetUrl);
+            }
+            refreshAllUI();
+        }
+
+        function saveLocalBackup() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+                localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+            } catch (e) {}
+        }
+
+        function loadLocalFallback() {
+            try {
+                const rawCats = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+                const rawTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
+                categories = rawCats ? JSON.parse(rawCats) : [...INITIAL_CATEGORIES];
+                tasks = rawTasks ? JSON.parse(rawTasks) : createSeedTasks();
+                saveLocalBackup();
+            } catch (err) {
+                categories = [...INITIAL_CATEGORIES];
+                tasks = createSeedTasks();
+            }
+        }
+
+        async function syncFromBackend(showNotif = false) {
+            updateStorageModeIndicator();
+            if (!isAppsScriptEnv) {
+                loadLocalFallback();
+                refreshAllUI();
+                return;
+            }
+
+            setSyncLoading(true);
+            try {
+                const res = await callServer('getInitialData');
+                applyBackendResponse(res);
+                if (showNotif) showToast('Data berhasil disinkronkan dari Google Sheets.', 'success');
+            } catch (err) {
+                console.error('Gagal memuat dari Apps Script:', err);
+                showToast('Gagal memuat dari Google Sheets: ' + err.message, 'error');
+                loadLocalFallback();
+                refreshAllUI();
+            } finally {
+                setSyncLoading(false);
+            }
+        }
+
+        function confirmResetDemoData() {
+            openConfirmModal({
+                title: 'Reset Data Contoh Awal?',
+                message: 'Semua perubahan task dan kategori kustom Anda akan diganti kembali dengan data contoh IT Support.',
+                confirmLabel: 'Reset Data',
+                onConfirm: async () => {
+                    if (isAppsScriptEnv) {
+                        setSyncLoading(true);
+                        try {
+                            const res = await callServer('resetDemoData');
+                            applyBackendResponse(res);
+                            resetAllFilters();
+                            showToast('Data contoh awal di Google Sheets berhasil dipulihkan.', 'success');
+                        } catch (err) {
+                            showToast('Gagal reset data: ' + err.message, 'error');
+                        } finally {
+                            setSyncLoading(false);
+                        }
+                    } else {
+                        categories = [...INITIAL_CATEGORIES];
+                        tasks = createSeedTasks();
+                        saveLocalBackup();
+                        resetAllFilters();
+                        refreshAllUI();
+                        showToast('Data contoh awal berhasil dipulihkan.', 'success');
+                    }
+                }
+            });
+        }
+
+        // =====================================================================
+        // 3. NAVIGASI SIDEBAR (DESKTOP COLLAPSE, MOBILE DRAWER & ACTIVE VIEW)
+        // =====================================================================
+        function initSidebarState() {
+            try {
+                const isCollapsed = localStorage.getItem(STORAGE_KEYS.SIDEBAR_COLLAPSED) === 'true';
+                if (isCollapsed) {
+                    document.body.classList.add('sidebar-collapsed');
+                    const icon = document.getElementById('sidebar-collapse-icon');
+                    if (icon) icon.setAttribute('data-lucide', 'panel-left-open');
+                }
+            } catch (e) {
+                console.warn('Gagal membaca status sidebar:', e);
+            }
+        }
+
+        function toggleDesktopSidebar() {
+            const collapsed = document.body.classList.toggle('sidebar-collapsed');
+            const icon = document.getElementById('sidebar-collapse-icon');
+            if (icon) {
+                icon.setAttribute('data-lucide', collapsed ? 'panel-left-open' : 'panel-left-close');
+            }
+            try {
+                localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, String(collapsed));
+            } catch (e) {}
+            lucide.createIcons();
+        }
+
+        function openMobileSidebar() {
+            const sidebar = document.getElementById('app-sidebar');
+            const backdrop = document.getElementById('mobile-sidebar-backdrop');
+            sidebar?.classList.remove('-translate-x-full');
+            backdrop?.classList.remove('hidden');
+        }
+
+        function closeMobileSidebar() {
+            const sidebar = document.getElementById('app-sidebar');
+            const backdrop = document.getElementById('mobile-sidebar-backdrop');
+            sidebar?.classList.add('-translate-x-full');
+            backdrop?.classList.add('hidden');
+        }
+
+        function switchView(viewName) {
+            activeView = viewName;
+            closeMobileSidebar();
+
+            const viewMap = {
+                dashboard: { elId: 'view-dashboard', navId: 'nav-btn-dashboard', title: 'Task Dashboard' },
+                tasks: { elId: 'view-tasks', navId: 'nav-btn-tasks', title: 'Task Selesai' },
+                analytics: { elId: 'view-analytics', navId: 'nav-btn-analytics', title: 'Analitik Task' },
+                categories: { elId: 'view-categories', navId: 'nav-btn-categories', title: 'Kategori Pekerjaan' }
+            };
+
+            Object.entries(viewMap).forEach(([key, cfg]) => {
+                const viewEl = document.getElementById(cfg.elId);
+                const navBtn = document.getElementById(cfg.navId);
+                const isActive = key === viewName;
+
+                if (viewEl) viewEl.classList.toggle('hidden', !isActive);
+
+                if (navBtn) {
+                    const activeBar = navBtn.querySelector('.nav-active-bar');
+                    if (isActive) {
+                        navBtn.className = 'sidebar-nav-item group relative w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold rounded-xl bg-blue-50 text-blue-700 transition focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer';
+                        navBtn.setAttribute('aria-current', 'page');
+                        if (activeBar) activeBar.classList.replace('opacity-0', 'opacity-100');
+                    } else {
+                        navBtn.className = 'sidebar-nav-item group relative w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer';
+                        navBtn.removeAttribute('aria-current');
+                        if (activeBar) activeBar.classList.replace('opacity-100', 'opacity-0');
+                    }
+                }
+            });
+
+            const headerTitle = document.getElementById('page-header-title');
+            if (headerTitle && viewMap[viewName]) {
+                headerTitle.textContent = viewMap[viewName].title;
+            }
+
+            const filterBar = document.getElementById('dashboard-filter-bar');
+            if (filterBar) {
+                filterBar.classList.toggle('hidden', viewName !== 'dashboard');
+            }
+
+            refreshAllUI();
+            lucide.createIcons();
+        }
+
+        function refreshAllUI() {
+            populateCategorySelects();
+            updateSummaryStatistics();
+            renderTasks();
+            renderDeadlineHighlights();
+
+            if (activeView === 'dashboard') {
+                renderCharts();
+            } else if (activeView === 'tasks') {
+                renderCompletedTasksView();
+            } else if (activeView === 'analytics') {
+                renderAnalyticsView();
+            } else if (activeView === 'categories') {
+                renderCategoryManagerList();
+            }
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // 4. HELPER TANGGAL, BADGE, & RESOLUSI KATEGORI
+        // =====================================================================
+        function getTodayStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function updateHeaderDate() {
+            const el = document.querySelector('#current-date-display span');
+            if (!el) return;
+            const now = new Date();
+            const formatted = now.toLocaleDateString('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+            el.textContent = formatted;
+        }
+
+        function formatDisplayDate(dateStr) {
+            if (!dateStr) return '-';
+            const cleanDate = dateStr.includes('T') ? dateStr.split('T')[0] : dateStr;
+            const [y, m, d] = cleanDate.split('-').map(Number);
+            if (!y || !m || !d) return dateStr;
+            const dateObj = new Date(y, m - 1, d);
+            return dateObj.toLocaleDateString('id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+        }
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function getCategoryObject(categoryId) {
+            if (!categoryId || categoryId === UNCATEGORIZED_ID) {
+                return { id: UNCATEGORIZED_ID, name: 'Tanpa Kategori', color: 'slate', icon: 'tag' };
+            }
+            const found = categories.find(c => c.id === categoryId);
+            return found || { id: UNCATEGORIZED_ID, name: 'Tanpa Kategori', color: 'slate', icon: 'tag' };
+        }
+
+        function getColorMeta(colorKey) {
+            return COLOR_OPTIONS.find(c => c.key === colorKey) || COLOR_OPTIONS[COLOR_OPTIONS.length - 1];
+        }
+
+        function renderCategoryBadge(categoryId) {
+            const cat = getCategoryObject(categoryId);
+            const meta = getColorMeta(cat.color);
+            const iconName = cat.icon || 'tag';
+            return `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.badgeBg} ${meta.badgeText} ${meta.badgeBorder}">
+                    <i data-lucide="${iconName}" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span>${escapeHTML(cat.name)}</span>
+                </span>
+            `;
+        }
+
+        function renderPriorityBadge(priority) {
+            const map = {
+                'Urgent': { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', icon: 'flame' },
+                'High': { bg: 'bg-orange-50', text: 'text-orange-700', border: 'border-orange-200', icon: 'arrow-up-circle' },
+                'Medium': { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', icon: 'minus-circle' },
+                'Low': { bg: 'bg-slate-100', text: 'text-slate-600', border: 'border-slate-200', icon: 'arrow-down-circle' }
+            };
+            const cfg = map[priority] || map['Medium'];
+            return `
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${cfg.bg} ${cfg.text} ${cfg.border}">
+                    <i data-lucide="${cfg.icon}" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span>${escapeHTML(priority)}</span>
+                </span>
+            `;
+        }
+
+        function getStatusStyleClasses(status) {
+            const map = {
+                'Plan': 'bg-purple-50 text-purple-700 border-purple-200',
+                'To Do': 'bg-slate-100 text-slate-700 border-slate-300',
+                'In Progress': 'bg-blue-50 text-blue-700 border-blue-200',
+                'Done': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                'Blocked': 'bg-rose-50 text-rose-700 border-rose-200'
+            };
+            return map[status] || map['To Do'];
+        }
+
+        function isTaskOverdue(task) {
+            if (!task || task.status === 'Done' || !task.dueDate) return false;
+            return task.dueDate < getTodayStr();
+        }
+
+        function isTaskDueSoon(task) {
+            if (!task || task.status === 'Done' || !task.dueDate) return false;
+            const today = getTodayStr();
+            if (task.dueDate < today) return false;
+            const d1 = new Date(today + 'T00:00:00');
+            const d2 = new Date(task.dueDate + 'T00:00:00');
+            const diffDays = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+            return diffDays <= 2;
+        }
+
+        function formatCompactNumber(num) {
+            const val = Number(num) || 0;
+            if (val >= 1000000) return (val / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+            if (val >= 1000) return (val / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+            return String(val);
+        }
+
+        // =====================================================================
+        // 5. SINKRONISASI DROPDOWN KATEGORI & WARNA
+        // =====================================================================
+        function populateColorSelects() {
+            const catColorSelect = document.getElementById('cat-color-input');
+            if (!catColorSelect) return;
+            catColorSelect.innerHTML = COLOR_OPTIONS.map(c =>
+                `<option value="${c.key}">${c.label}</option>`
+            ).join('');
+        }
+
+        function populateCategorySelects() {
+            const filterCat = document.getElementById('filter-category');
+            const taskCat = document.getElementById('task-category');
+            const doneFilterCat = document.getElementById('done-filter-category');
+
+            const prevFilterVal = filterCat ? filterCat.value : 'ALL';
+            const prevTaskVal = taskCat ? taskCat.value : '';
+            const prevDoneVal = doneFilterCat ? doneFilterCat.value : 'ALL';
+
+            const catOptionsHTML = categories.map(c =>
+                `<option value="${c.id}">${escapeHTML(c.name)}</option>`
+            ).join('') + `<option value="${UNCATEGORIZED_ID}">Tanpa Kategori</option>`;
+
+            if (filterCat) {
+                filterCat.innerHTML = `<option value="ALL">Semua Kategori</option>` + catOptionsHTML;
+                filterCat.value = [...filterCat.options].some(o => o.value === prevFilterVal) ? prevFilterVal : 'ALL';
+            }
+
+            if (doneFilterCat) {
+                doneFilterCat.innerHTML = `<option value="ALL">Semua Kategori</option>` + catOptionsHTML;
+                doneFilterCat.value = [...doneFilterCat.options].some(o => o.value === prevDoneVal) ? prevDoneVal : 'ALL';
+            }
+
+            if (taskCat) {
+                taskCat.innerHTML = `<option value="">-- Pilih Kategori --</option>` + catOptionsHTML;
+                if (prevTaskVal && [...taskCat.options].some(o => o.value === prevTaskVal)) {
+                    taskCat.value = prevTaskVal;
+                }
+            }
+        }
+
+        // =====================================================================
+        // 6. RINGKASAN STATISTIK & FILTER DASHBOARD
+        // =====================================================================
+        function updateSummaryStatistics() {
+            const total = tasks.length;
+            const done = tasks.filter(t => t.status === 'Done').length;
+            const inProgress = tasks.filter(t => t.status === 'In Progress').length;
+            const todoOrPlan = tasks.filter(t => t.status === 'To Do' || t.status === 'Plan').length;
+            const blocked = tasks.filter(t => t.status === 'Blocked').length;
+            const overdue = tasks.filter(t => isTaskOverdue(t)).length;
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+            const setTxt = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+
+            setTxt('stat-total', total);
+            setTxt('stat-done', done);
+            setTxt('stat-progress', inProgress);
+            setTxt('stat-todo', todoOrPlan);
+            setTxt('stat-blocked-note', `${blocked} Blocked`);
+            setTxt('stat-overdue', overdue);
+            setTxt('stat-percentage', `${pct}%`);
+
+            const bar = document.getElementById('stat-progress-bar');
+            if (bar) bar.style.width = `${pct}%`;
+        }
+
+        function bindFilterEvents() {
+            const searchInput = document.getElementById('search-input');
+            const clearSearchBtn = document.getElementById('clear-search-btn');
+            if (searchInput) {
+                searchInput.addEventListener('input', () => {
+                    if (clearSearchBtn) {
+                        clearSearchBtn.classList.toggle('hidden', searchInput.value.trim() === '');
+                    }
+                    renderTasks();
+                });
+            }
+
+            ['filter-status', 'filter-priority', 'filter-category', 'sort-tasks'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('change', renderTasks);
+            });
+
+            // Filter untuk halaman Task Selesai
+            const doneSearch = document.getElementById('done-search-input');
+            const doneClearBtn = document.getElementById('done-clear-search-btn');
+            if (doneSearch) {
+                doneSearch.addEventListener('input', () => {
+                    if (doneClearBtn) {
+                        doneClearBtn.classList.toggle('hidden', doneSearch.value.trim() === '');
+                    }
+                    renderCompletedTasksView();
+                });
+            }
+
+            ['done-filter-category', 'done-filter-priority', 'done-date-start', 'done-date-end', 'done-sort-order'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('change', renderCompletedTasksView);
+            });
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            const btn = document.getElementById('clear-search-btn');
+            if (input) input.value = '';
+            if (btn) btn.classList.add('hidden');
+            renderTasks();
+        }
+
+        function resetAllFilters() {
+            const searchInput = document.getElementById('search-input');
+            const clearBtn = document.getElementById('clear-search-btn');
+            const fStatus = document.getElementById('filter-status');
+            const fPrio = document.getElementById('filter-priority');
+            const fCat = document.getElementById('filter-category');
+
+            if (searchInput) searchInput.value = '';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            if (fStatus) fStatus.value = 'ALL';
+            if (fPrio) fPrio.value = 'ALL';
+            if (fCat) fCat.value = 'ALL';
+            renderTasks();
+        }
+
+        function getFilteredAndSortedTasks() {
+            const query = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+            const statusFilter = document.getElementById('filter-status')?.value || 'ALL';
+            const priorityFilter = document.getElementById('filter-priority')?.value || 'ALL';
+            const categoryFilter = document.getElementById('filter-category')?.value || 'ALL';
+            const sortBy = document.getElementById('sort-tasks')?.value || 'dueDateAsc';
+
+            const filtered = tasks.filter(task => {
+                if (statusFilter !== 'ALL' && task.status !== statusFilter) return false;
+                if (priorityFilter !== 'ALL' && task.priority !== priorityFilter) return false;
+
+                const taskCatId = task.categoryId || UNCATEGORIZED_ID;
+                if (categoryFilter !== 'ALL' && taskCatId !== categoryFilter) return false;
+
+                if (query) {
+                    const catName = getCategoryObject(taskCatId).name.toLowerCase();
+                    const matchTitle = (task.title || '').toLowerCase().includes(query);
+                    const matchDesc = (task.description || '').toLowerCase().includes(query);
+                    const matchCat = catName.includes(query);
+                    if (!matchTitle && !matchDesc && !matchCat) return false;
+                }
+                return true;
+            });
+
+            const prioRank = { 'Urgent': 4, 'High': 3, 'Medium': 2, 'Low': 1 };
+            const statusRank = { 'Blocked': 1, 'In Progress': 2, 'To Do': 3, 'Plan': 4, 'Done': 5 };
+
+            filtered.sort((a, b) => {
+                if (sortBy === 'priorityDesc') {
+                    return (prioRank[b.priority] || 0) - (prioRank[a.priority] || 0);
+                }
+                if (sortBy === 'newest') {
+                    return (b.createdAt || '').localeCompare(a.createdAt || '');
+                }
+                if (sortBy === 'status') {
+                    return (statusRank[a.status] || 9) - (statusRank[b.status] || 9);
+                }
+                // Default: dueDateAsc
+                return (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31');
+            });
+
+            return filtered;
+        }
+
+        // =====================================================================
+        // 7. RENDER DAFTAR TASK (TABEL DESKTOP & KARTU MOBILE)
+        // =====================================================================
+        function renderTasks() {
+            const list = getFilteredAndSortedTasks();
+            const tbody = document.getElementById('task-table-body');
+            const cardList = document.getElementById('task-card-list');
+            const emptyState = document.getElementById('empty-task-state');
+            const countBadge = document.getElementById('filtered-task-badge');
+
+            if (countBadge) {
+                countBadge.textContent = `${list.length} task`;
+            }
+
+            if (list.length === 0) {
+                if (tbody) tbody.innerHTML = '';
+                if (cardList) cardList.innerHTML = '';
+                if (emptyState) emptyState.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            if (emptyState) emptyState.classList.add('hidden');
+
+            const statusOptions = ['Plan', 'To Do', 'In Progress', 'Done', 'Blocked'];
+
+            // Render Tabel Desktop
+            if (tbody) {
+                tbody.innerHTML = list.map(task => {
+                    const overdue = isTaskOverdue(task);
+                    const dueSoon = isTaskDueSoon(task);
+                    const statusCls = getStatusStyleClasses(task.status);
+
+                    let dueBadge = `<span class="text-xs font-medium text-slate-700">${formatDisplayDate(task.dueDate)}</span>`;
+                    if (overdue) {
+                        dueBadge = `
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                <i data-lucide="alert-circle" class="w-3 h-3"></i>
+                                ${formatDisplayDate(task.dueDate)} (Overdue)
+                            </span>`;
+                    } else if (dueSoon) {
+                        dueBadge = `
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                <i data-lucide="clock" class="w-3 h-3"></i>
+                                ${formatDisplayDate(task.dueDate)}
+                            </span>`;
+                    }
+
+                    const statusSelectHTML = `
+                        <select onchange="quickChangeTaskStatus('${task.id}', this.value)" aria-label="Ubah status ${escapeHTML(task.title)}"
+                            class="px-2.5 py-1 text-xs font-semibold rounded-lg border cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 ${statusCls}">
+                            ${statusOptions.map(st => `<option value="${st}" ${task.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                        </select>
+                    `;
+
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition ${overdue ? 'bg-rose-50/20' : ''}">
+                            <td class="py-3.5 px-5 align-top">
+                                <p class="font-semibold text-slate-900 ${task.status === 'Done' ? 'line-through text-slate-400' : ''}">${escapeHTML(task.title)}</p>
+                                ${task.description ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-2">${escapeHTML(task.description)}</p>` : ''}
+                            </td>
+                            <td class="py-3.5 px-4 align-top whitespace-nowrap">${renderCategoryBadge(task.categoryId)}</td>
+                            <td class="py-3.5 px-4 align-top whitespace-nowrap">${renderPriorityBadge(task.priority)}</td>
+                            <td class="py-3.5 px-4 align-top whitespace-nowrap">${statusSelectHTML}</td>
+                            <td class="py-3.5 px-4 align-top whitespace-nowrap">${dueBadge}</td>
+                            <td class="py-3.5 px-5 align-top whitespace-nowrap text-right">
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button" onclick="openTaskModal('${task.id}')" title="Edit Task"
+                                        class="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button type="button" onclick="confirmDeleteTask('${escapeHTML(task.id)}')" title="Hapus Task"
+                                        class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Render Kartu Mobile & Tablet
+            if (cardList) {
+                cardList.innerHTML = list.map(task => {
+                    const overdue = isTaskOverdue(task);
+                    const statusCls = getStatusStyleClasses(task.status);
+                    const statusSelectHTML = `
+                        <select onchange="quickChangeTaskStatus('${task.id}', this.value)" aria-label="Ubah status ${escapeHTML(task.title)}"
+                            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer focus:outline-none ${statusCls}">
+                            ${statusOptions.map(st => `<option value="${st}" ${task.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                        </select>
+                    `;
+
+                    return `
+                        <div class="p-4 rounded-2xl border ${overdue ? 'border-rose-200 bg-rose-50/25' : 'border-slate-200 bg-white'} shadow-2xs flex flex-col justify-between gap-3">
+                            <div>
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="font-semibold text-sm text-slate-900 ${task.status === 'Done' ? 'line-through text-slate-400' : ''}">${escapeHTML(task.title)}</h3>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" onclick="openTaskModal('${escapeHTML(task.id)}')" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer">
+                                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                                        </button>
+                                        <button type="button" onclick="confirmDeleteTask('${escapeHTML(task.id)}')" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                ${task.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHTML(task.description)}</p>` : ''}
+                                <div class="flex flex-wrap items-center gap-1.5 mt-3">
+                                    ${renderCategoryBadge(task.categoryId)}
+                                    ${renderPriorityBadge(task.priority)}
+                                </div>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                                <div class="text-xs ${overdue ? 'text-rose-600 font-semibold' : 'text-slate-500'} flex items-center gap-1">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                    <span>${formatDisplayDate(task.dueDate)}${overdue ? ' (Overdue)' : ''}</span>
+                                </div>
+                                ${statusSelectHTML}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // =====================================================================
+        // 8. HIGHLIGHT DEADLINE & VISUALISASI CHART DASHBOARD
+        // =====================================================================
+        function renderDeadlineHighlights() {
+            const container = document.getElementById('deadline-highlight-list');
+            const badge = document.getElementById('urgent-deadline-count');
+            if (!container) return;
+
+            const attentionTasks = tasks
+                .filter(t => t.status !== 'Done' && (isTaskOverdue(t) || isTaskDueSoon(t)))
+                .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+
+            if (badge) {
+                badge.textContent = `${attentionTasks.length} Task`;
+            }
+
+            if (attentionTasks.length === 0) {
+                container.innerHTML = `
+                    <div class="py-8 text-center text-slate-400">
+                        <i data-lucide="check-circle" class="w-7 h-7 mx-auto text-emerald-400 mb-1.5"></i>
+                        <p class="text-xs font-medium text-slate-600">Semua deadline aman terkendali</p>
+                        <p class="text-[11px] mt-0.5">Tidak ada task overdue atau jatuh tempo dalam 2 hari ke depan.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = attentionTasks.map(t => {
+                const overdue = isTaskOverdue(t);
+                return `
+                    <div onclick="openTaskModal('${t.id}')" class="p-3 rounded-xl border ${overdue ? 'bg-rose-50/60 border-rose-200 hover:bg-rose-50' : 'bg-amber-50/60 border-amber-200 hover:bg-amber-50'} transition cursor-pointer flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold text-slate-900 truncate">${escapeHTML(t.title)}</p>
+                            <div class="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
+                                <span>${escapeHTML(getCategoryObject(t.categoryId).name)}</span>
+                                <span>&bull;</span>
+                                <span>${escapeHTML(t.status)}</span>
+                            </div>
+                        </div>
+                        <span class="shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold ${overdue ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}">
+                            ${overdue ? 'Overdue' : formatDisplayDate(t.dueDate)}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderCharts() {
+            if (typeof Chart === 'undefined') return;
+
+            // Chart Tren Selesai 4 Minggu Terakhir
+            const weekLabels = [];
+            const weekCounts = [];
+            const today = new Date();
+            for (let w = 3; w >= 0; w--) {
+                const end = new Date(today);
+                end.setDate(today.getDate() - w * 7);
+                const start = new Date(end);
+                start.setDate(end.getDate() - 6);
+
+                const startStr = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+                const endStr = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+
+                weekLabels.push(`${start.getDate()}/${start.getMonth() + 1} - ${end.getDate()}/${end.getMonth() + 1}`);
+                const count = tasks.filter(t => {
+                    if (t.status !== 'Done') return false;
+                    const doneDate = (t.completedAt || t.dueDate || '').split('T')[0];
+                    return doneDate >= startStr && doneDate <= endStr;
+                }).length;
+                weekCounts.push(count);
+            }
+
+            const ctxWeekly = document.getElementById('chart-weekly');
+            if (ctxWeekly) {
+                if (chartInstances.weekly) chartInstances.weekly.destroy();
+                chartInstances.weekly = new Chart(ctxWeekly, {
+                    type: 'line',
+                    data: {
+                        labels: weekLabels,
+                        datasets: [{
+                            label: 'Task Selesai',
+                            data: weekCounts,
+                            borderColor: '#2563eb',
+                            backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#2563eb'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } }, grid: { color: '#f1f5f9' } },
+                            x: { ticks: { font: { size: 11 } }, grid: { display: false } }
+                        }
+                    }
+                });
+            }
+        }
+
+        // =====================================================================
+        // 9. MODAL & CRUD TASK
+        // =====================================================================
+        function openTaskModal(taskId = null) {
+            const modal = document.getElementById('task-modal');
+            const titleEl = document.getElementById('task-modal-title');
+            const form = document.getElementById('task-form');
+
+            ['err-task-title', 'err-task-category', 'err-task-due-date'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+
+            populateCategorySelects();
+
+            if (taskId) {
+                const task = tasks.find(t => t.id === taskId);
+                if (!task) return;
+                if (titleEl) titleEl.textContent = 'Edit Task';
+                document.getElementById('task-id').value = task.id;
+                document.getElementById('task-title').value = task.title || '';
+                document.getElementById('task-desc').value = task.description || '';
+                document.getElementById('task-category').value = task.categoryId || UNCATEGORIZED_ID;
+                document.getElementById('task-priority').value = task.priority || 'Medium';
+                document.getElementById('task-status').value = task.status || 'To Do';
+                document.getElementById('task-due-date').value = task.dueDate || getTodayStr();
+            } else {
+                if (titleEl) titleEl.textContent = 'Tambah Task Baru';
+                if (form) form.reset();
+                document.getElementById('task-id').value = '';
+                document.getElementById('task-priority').value = 'Medium';
+                document.getElementById('task-status').value = 'To Do';
+                document.getElementById('task-due-date').value = getTodayStr();
+                if (categories.length > 0) {
+                    document.getElementById('task-category').value = categories[0].id;
+                }
+            }
+
+            modal?.classList.remove('hidden');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('task-title')?.focus(), 50);
+        }
+
+        function closeTaskModal() {
+            document.getElementById('task-modal')?.classList.add('hidden');
+        }
+
+        function navigateToCategoriesFromTaskModal() {
+            closeTaskModal();
+            switchView('categories');
+        }
+
+        async function handleTaskSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('task-id').value.trim();
+            const title = document.getElementById('task-title').value.trim();
+            const description = document.getElementById('task-desc').value.trim();
+            const categoryId = document.getElementById('task-category').value;
+            const priority = document.getElementById('task-priority').value;
+            const status = document.getElementById('task-status').value;
+            const dueDate = document.getElementById('task-due-date').value;
+
+            let isValid = true;
+            if (!title) {
+                document.getElementById('err-task-title')?.classList.remove('hidden');
+                isValid = false;
+            } else {
+                document.getElementById('err-task-title')?.classList.add('hidden');
+            }
+
+            if (!categoryId) {
+                document.getElementById('err-task-category')?.classList.remove('hidden');
+                isValid = false;
+            } else {
+                document.getElementById('err-task-category')?.classList.add('hidden');
+            }
+
+            if (!dueDate) {
+                document.getElementById('err-task-due-date')?.classList.remove('hidden');
+                isValid = false;
+            } else {
+                document.getElementById('err-task-due-date')?.classList.add('hidden');
+            }
+
+            if (!isValid) return;
+
+            const payload = { id, title, description, categoryId, priority, status, dueDate };
+            closeTaskModal();
+
+            if (isAppsScriptEnv) {
+                setSyncLoading(true);
+                try {
+                    const res = await callServer('saveTask', [payload]);
+                    applyBackendResponse(res);
+                    showToast(id ? 'Perubahan task disimpan ke Google Sheets.' : 'Task baru disimpan ke Google Sheets.', 'success');
+                } catch (err) {
+                    showToast('Gagal menyimpan task: ' + err.message, 'error');
+                } finally {
+                    setSyncLoading(false);
+                }
+                return;
+            }
+
+            // Fallback lokal
+            const nowISO = new Date().toISOString();
+            const todayStr = getTodayStr();
+            if (id) {
+                const idx = tasks.findIndex(t => t.id === id);
+                if (idx !== -1) {
+                    const statusChanged = tasks[idx].status !== status;
+                    tasks[idx] = {
+                        ...tasks[idx],
+                        title,
+                        description,
+                        categoryId,
+                        priority,
+                        status,
+                        dueDate,
+                        statusUpdatedAt: statusChanged ? nowISO : (tasks[idx].statusUpdatedAt || nowISO),
+                        completedAt: status === 'Done' ? (tasks[idx].completedAt || todayStr) : null
+                    };
+                    showToast('Perubahan task berhasil disimpan.', 'success');
+                }
+            } else {
+                tasks.unshift({
+                    id: 'task_' + Date.now(),
+                    title,
+                    description,
+                    categoryId,
+                    priority,
+                    status,
+                    dueDate,
+                    createdAt: nowISO,
+                    statusUpdatedAt: nowISO,
+                    completedAt: status === 'Done' ? todayStr : null
+                });
+                showToast('Task baru berhasil ditambahkan.', 'success');
+            }
+
+            saveLocalBackup();
+            refreshAllUI();
+        }
+
+        async function quickChangeTaskStatus(taskId, newStatus) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task || task.status === newStatus) return;
+
+            // Optimistic UI update
+            const prevStatus = task.status;
+            const prevCompleted = task.completedAt;
+            task.status = newStatus;
+            task.statusUpdatedAt = new Date().toISOString();
+            task.completedAt = newStatus === 'Done' ? getTodayStr() : null;
+            refreshAllUI();
+
+            if (isAppsScriptEnv) {
+                setSyncLoading(true);
+                try {
+                    const res = await callServer('updateTaskStatus', [taskId, newStatus]);
+                    applyBackendResponse(res);
+                    showToast(`Status "${task.title}" diperbarui di Google Sheets.`, 'info');
+                } catch (err) {
+                    task.status = prevStatus;
+                    task.completedAt = prevCompleted;
+                    refreshAllUI();
+                    showToast('Gagal memperbarui status: ' + err.message, 'error');
+                } finally {
+                    setSyncLoading(false);
+                }
+                return;
+            }
+
+            saveLocalBackup();
+            showToast(`Status "${task.title}" diubah menjadi ${newStatus}.`, 'info');
+        }
+
+        function confirmDeleteTask(taskId) {
+            const targetId = String(taskId || '').trim();
+            const taskIndex = tasks.findIndex(t => String(t.id) === targetId);
+            if (taskIndex === -1) {
+                showToast('Gagal menghapus: Data task tidak ditemukan.', 'error');
+                return;
+            }
+            const task = tasks[taskIndex];
+
+            openConfirmModal({
+                title: 'Hapus Task?',
+                message: `Task "${task.title}" akan dihapus permanen dari daftar. Tindakan ini tidak dapat dibatalkan.`,
+                confirmLabel: 'Hapus Task',
+                onConfirm: async () => {
+                    const backupTasks = [...tasks];
+                    // Hapus seketika dari state & UI agar responsif
+                    tasks = tasks.filter(t => String(t.id) !== targetId);
+                    saveLocalBackup();
+                    refreshAllUI();
+
+                    if (isAppsScriptEnv) {
+                        setSyncLoading(true);
+                        try {
+                            const res = await callServer('deleteTask', [targetId]);
+                            applyBackendResponse(res);
+                            showToast(`Task "${task.title}" berhasil dihapus secara permanen.`, 'success');
+                        } catch (err) {
+                            // Pulihkan data jika backend gagal (misal: masalah hak akses / jaringan)
+                            tasks = backupTasks;
+                            saveLocalBackup();
+                            refreshAllUI();
+                            const reason = (err && err.message) ? err.message : 'Koneksi server terputus atau Anda tidak memiliki hak akses.';
+                            showToast(`Gagal menghapus task: ${reason}`, 'error');
+                        } finally {
+                            setSyncLoading(false);
+                        }
+                        return;
+                    }
+
+                    showToast(`Task "${task.title}" berhasil dihapus secara permanen.`, 'success');
+                }
+            });
+        }
+
+        // =====================================================================
+        // 10. VIEW TASK SELESAI & EKSPOR PDF / EXCEL
+        // =====================================================================
+        function clearCompletedSearch() {
+            const input = document.getElementById('done-search-input');
+            const btn = document.getElementById('done-clear-search-btn');
+            if (input) input.value = '';
+            if (btn) btn.classList.add('hidden');
+            renderCompletedTasksView();
+        }
+
+        function resetCompletedFilters() {
+            const s = document.getElementById('done-search-input');
+            const cBtn = document.getElementById('done-clear-search-btn');
+            const fCat = document.getElementById('done-filter-category');
+            const fPrio = document.getElementById('done-filter-priority');
+            const dStart = document.getElementById('done-date-start');
+            const dEnd = document.getElementById('done-date-end');
+            const sort = document.getElementById('done-sort-order');
+
+            if (s) s.value = '';
+            if (cBtn) cBtn.classList.add('hidden');
+            if (fCat) fCat.value = 'ALL';
+            if (fPrio) fPrio.value = 'ALL';
+            if (dStart) dStart.value = '';
+            if (dEnd) dEnd.value = '';
+            if (sort) sort.value = 'completedDesc';
+
+            renderCompletedTasksView();
+        }
+
+        function getFilteredCompletedTasks() {
+            const query = (document.getElementById('done-search-input')?.value || '').trim().toLowerCase();
+            const catFilter = document.getElementById('done-filter-category')?.value || 'ALL';
+            const prioFilter = document.getElementById('done-filter-priority')?.value || 'ALL';
+            const dateStart = document.getElementById('done-date-start')?.value || '';
+            const dateEnd = document.getElementById('done-date-end')?.value || '';
+            const sortOrder = document.getElementById('done-sort-order')?.value || 'completedDesc';
+
+            const filtered = tasks.filter(t => {
+                if (t.status !== 'Done') return false;
+                if (query && !(t.title || '').toLowerCase().includes(query)) return false;
+
+                const tCat = t.categoryId || UNCATEGORIZED_ID;
+                if (catFilter !== 'ALL' && tCat !== catFilter) return false;
+                if (prioFilter !== 'ALL' && t.priority !== prioFilter) return false;
+
+                const doneDate = (t.completedAt || t.dueDate || '').split('T')[0];
+                if (dateStart && doneDate < dateStart) return false;
+                if (dateEnd && doneDate > dateEnd) return false;
+
+                return true;
+            });
+
+            filtered.sort((a, b) => {
+                const dA = (a.completedAt || a.dueDate || '').split('T')[0];
+                const dB = (b.completedAt || b.dueDate || '').split('T')[0];
+                return sortOrder === 'completedAsc' ? dA.localeCompare(dB) : dB.localeCompare(dA);
+            });
+
+            return filtered;
+        }
+
+        function renderCompletedTasksView() {
+            const list = getFilteredCompletedTasks();
+            const tbody = document.getElementById('completed-task-table-body');
+            const cardList = document.getElementById('completed-task-card-list');
+            const emptyState = document.getElementById('empty-completed-task-state');
+            const countBadge = document.getElementById('completed-tasks-count-badge');
+
+            if (countBadge) {
+                countBadge.textContent = `${list.length} task selesai`;
+            }
+
+            if (list.length === 0) {
+                if (tbody) tbody.innerHTML = '';
+                if (cardList) cardList.innerHTML = '';
+                if (emptyState) emptyState.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            if (emptyState) emptyState.classList.add('hidden');
+
+            if (tbody) {
+                tbody.innerHTML = list.map(t => {
+                    const createdStr = (t.createdAt || '').split('T')[0];
+                    const doneStr = (t.completedAt || t.dueDate || '').split('T')[0];
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition">
+                            <td class="py-3.5 px-5 align-top">
+                                <p class="font-semibold text-slate-900">${escapeHTML(t.title)}</p>
+                                ${t.description ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-1">${escapeHTML(t.description)}</p>` : ''}
+                            </td>
+                            <td class="py-3.5 px-4 align-top whitespace-nowrap">${renderCategoryBadge(t.categoryId)}</td>
+                            <td class="py-3.5 px-4 align-top whitespace-nowrap">${renderPriorityBadge(t.priority)}</td>
+                            <td class="py-3.5 px-4 align-top whitespace-nowrap text-xs text-slate-600">${formatDisplayDate(createdStr)}</td>
+                            <td class="py-3.5 px-4 align-top whitespace-nowrap text-xs font-semibold text-emerald-700">${formatDisplayDate(doneStr)}</td>
+                            <td class="py-3.5 px-5 align-top whitespace-nowrap text-right">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                    <span>Done</span>
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            if (cardList) {
+                cardList.innerHTML = list.map(t => {
+                    const createdStr = (t.createdAt || '').split('T')[0];
+                    const doneStr = (t.completedAt || t.dueDate || '').split('T')[0];
+                    return `
+                        <div class="p-4 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <h3 class="font-semibold text-sm text-slate-900">${escapeHTML(t.title)}</h3>
+                                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    Done
+                                </span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${renderCategoryBadge(t.categoryId)}
+                                ${renderPriorityBadge(t.priority)}
+                            </div>
+                            <div class="pt-2.5 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px] text-slate-500">
+                                <div>Dibuat: <strong class="text-slate-700">${formatDisplayDate(createdStr)}</strong></div>
+                                <div class="text-right">Selesai: <strong class="text-emerald-700">${formatDisplayDate(doneStr)}</strong></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function exportCompletedTasks(format) {
+            const list = getFilteredCompletedTasks();
+            if (list.length === 0) {
+                showToast('Tidak ada data task selesai untuk diekspor.', 'error');
+                return;
+            }
+
+            const loadingBox = document.getElementById('completed-export-loading');
+            const loadingText = document.getElementById('completed-export-loading-text');
+            if (loadingBox) loadingBox.classList.remove('hidden');
+            if (loadingText) loadingText.textContent = `Menyiapkan file ${format.toUpperCase()}...`;
+
+            setTimeout(() => {
+                try {
+                    const todayStr = getTodayStr();
+                    const dateStart = document.getElementById('done-date-start')?.value || '';
+                    const dateEnd = document.getElementById('done-date-end')?.value || '';
+                    const periodLabel = (dateStart || dateEnd)
+                        ? `${dateStart || 'Awal'} s/d ${dateEnd || 'Sekarang'}`
+                        : 'Semua Periode';
+
+                    if (format === 'excel') {
+                        if (typeof XLSX === 'undefined') throw new Error('Library Excel belum dimuat.');
+                        const rows = list.map(t => ({
+                            'Judul Task': t.title,
+                            'Kategori': getCategoryObject(t.categoryId).name,
+                            'Prioritas': t.priority,
+                            'Tanggal Dibuat': formatDisplayDate((t.createdAt || '').split('T')[0]),
+                            'Tanggal Selesai': formatDisplayDate((t.completedAt || t.dueDate || '').split('T')[0]),
+                            'Status': t.status
+                        }));
+                        const ws = XLSX.utils.json_to_sheet(rows);
+                        const wb = XLSX.utils.book_new();
+                        XLSX.utils.book_append_sheet(wb, ws, 'Task Selesai');
+                        XLSX.writeFile(wb, `task-selesai-${todayStr}.xlsx`);
+                        showToast(`Berhasil mengunduh task-selesai-${todayStr}.xlsx`, 'success');
+                    } else if (format === 'pdf') {
+                        if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('Library PDF belum dimuat.');
+                        const { jsPDF } = window.jspdf;
+                        const doc = new jsPDF({ orientation: 'landscape' });
+
+                        doc.setFontSize(16);
+                        doc.text('Laporan Daftar Task Selesai - IT Support Ops', 14, 18);
+                        doc.setFontSize(10);
+                        doc.setTextColor(100);
+                        doc.text(`Periode: ${periodLabel}   |   Tanggal Ekspor: ${formatDisplayDate(todayStr)}   |   Total: ${list.length} Task`, 14, 25);
+
+                        const bodyRows = list.map((t, idx) => [
+                            idx + 1,
+                            t.title,
+                            getCategoryObject(t.categoryId).name,
+                            t.priority,
+                            formatDisplayDate((t.createdAt || '').split('T')[0]),
+                            formatDisplayDate((t.completedAt || t.dueDate || '').split('T')[0]),
+                            t.status
+                        ]);
+
+                        doc.autoTable({
+                            startY: 31,
+                            head: [['No', 'Judul Task', 'Kategori', 'Prioritas', 'Tanggal Dibuat', 'Tanggal Selesai', 'Status']],
+                            body: bodyRows,
+                            theme: 'grid',
+                            headStyles: { fillColor: [37, 99, 235] },
+                            styles: { fontSize: 9 }
+                        });
+
+                        doc.save(`task-selesai-${todayStr}.pdf`);
+                        showToast(`Berhasil mengunduh task-selesai-${todayStr}.pdf`, 'success');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('Gagal mengekspor data: ' + err.message, 'error');
+                } finally {
+                    if (loadingBox) loadingBox.classList.add('hidden');
+                }
+            }, 250);
+        }
+
+        // =====================================================================
+        // 11. HALAMAN ANALITIK, DRILL-DOWN & WATCHLIST
+        // =====================================================================
+        function setAnalyticsPeriod(period) {
+            analyticsState.period = period;
+            document.querySelectorAll('.analytics-period-btn').forEach(btn => {
+                const isSelected = btn.dataset.period === period;
+                btn.className = isSelected
+                    ? 'analytics-period-btn px-3.5 py-2 text-xs font-semibold rounded-xl transition cursor-pointer bg-blue-600 text-white shadow-2xs'
+                    : 'analytics-period-btn px-3.5 py-2 text-xs font-semibold rounded-xl transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200';
+            });
+
+            const customBox = document.getElementById('analytics-custom-range-box');
+            const errBanner = document.getElementById('analytics-error-banner');
+            if (errBanner) errBanner.classList.add('hidden');
+
+            if (period === 'custom') {
+                customBox?.classList.remove('hidden');
+                const startInput = document.getElementById('analytics-start-date');
+                const endInput = document.getElementById('analytics-end-date');
+                if (startInput && !startInput.value) startInput.value = getRelativeDateStr(-14);
+                if (endInput && !endInput.value) endInput.value = getTodayStr();
+                analyticsState.customStart = startInput?.value || '';
+                analyticsState.customEnd = endInput?.value || '';
+            } else {
+                customBox?.classList.add('hidden');
+            }
+
+            renderAnalyticsView();
+        }
+
+        function applyCustomAnalyticsRange() {
+            const startVal = document.getElementById('analytics-start-date')?.value || '';
+            const endVal = document.getElementById('analytics-end-date')?.value || '';
+            const errBanner = document.getElementById('analytics-error-banner');
+            const errText = document.getElementById('analytics-error-text');
+
+            if (startVal && endVal && startVal > endVal) {
+                if (errText) errText.textContent = 'Tanggal awal tidak boleh melebihi tanggal akhir.';
+                errBanner?.classList.remove('hidden');
+                return;
+            }
+
+            errBanner?.classList.add('hidden');
+            analyticsState.customStart = startVal;
+            analyticsState.customEnd = endVal;
+            renderAnalyticsView();
+        }
+
+        function getAnalyticsDateBounds() {
+            const today = getTodayStr();
+            if (analyticsState.period === '7d') {
+                return { start: getRelativeDateStr(-6), end: today, label: '7 Hari Terakhir' };
+            }
+            if (analyticsState.period === '90d') {
+                return { start: getRelativeDateStr(-89), end: today, label: '90 Hari Terakhir' };
+            }
+            if (analyticsState.period === 'custom') {
+                const s = analyticsState.customStart || getRelativeDateStr(-29);
+                const e = analyticsState.customEnd || today;
+                return { start: s, end: e, label: `${formatDisplayDate(s)} - ${formatDisplayDate(e)}` };
+            }
+            return { start: getRelativeDateStr(-29), end: today, label: '30 Hari Terakhir' };
+        }
+
+        function getTasksInAnalyticsPeriod(bounds) {
+            return tasks.filter(t => {
+                const createdDate = (t.createdAt || t.dueDate || '').split('T')[0];
+                return createdDate >= bounds.start && createdDate <= bounds.end;
+            });
+        }
+
+        function setAnalyticsWatchlistFilter(filterKey) {
+            analyticsState.watchlistFilter = filterKey;
+            document.querySelectorAll('.watch-filter-btn').forEach(btn => {
+                const active = btn.dataset.watch === filterKey;
+                btn.className = active
+                    ? 'watch-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white transition cursor-pointer'
+                    : 'watch-filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer';
+            });
+            renderAnalyticsWatchlist();
+        }
+
+        function getTaskAgingDays(task) {
+            if (!task || task.status === 'Done') return 0;
+            const refIso = task.statusUpdatedAt || task.createdAt;
+            if (!refIso) return 0;
+            const diffMs = Date.now() - new Date(refIso).getTime();
+            return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+        }
+
+        function renderAnalyticsWatchlist() {
+            const container = document.getElementById('analytics-attention-list');
+            if (!container) return;
+
+            const overdueTasks = tasks.filter(t => isTaskOverdue(t));
+            const aging7Tasks = tasks.filter(t => t.status !== 'Done' && getTaskAgingDays(t) > 7);
+            const aging14Tasks = tasks.filter(t => t.status !== 'Done' && getTaskAgingDays(t) > 14);
+
+            const unionMap = new Map();
+            [...overdueTasks, ...aging7Tasks].forEach(t => unionMap.set(t.id, t));
+            const allAttention = Array.from(unionMap.values());
+
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('watch-count-all', allAttention.length);
+            setTxt('watch-count-overdue', overdueTasks.length);
+            setTxt('watch-count-aging7', aging7Tasks.length);
+            setTxt('watch-count-aging14', aging14Tasks.length);
+
+            let displayList = allAttention;
+            if (analyticsState.watchlistFilter === 'overdue') displayList = overdueTasks;
+            else if (analyticsState.watchlistFilter === 'aging7') displayList = aging7Tasks;
+            else if (analyticsState.watchlistFilter === 'aging14') displayList = aging14Tasks;
+
+            if (displayList.length === 0) {
+                container.innerHTML = `
+                    <div class="p-10 text-center text-slate-400">
+                        <i data-lucide="shield-check" class="w-8 h-8 mx-auto text-emerald-400 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-700">Tidak ada task bermasalah pada kategori ini</p>
+                        <p class="text-xs mt-0.5">Seluruh task aktif berjalan sesuai jadwal yang diharapkan.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = displayList.map(t => {
+                const overdue = isTaskOverdue(t);
+                const aging = getTaskAgingDays(t);
+                return `
+                    <div class="p-4 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="text-sm font-semibold text-slate-900">${escapeHTML(t.title)}</p>
+                                ${overdue ? '<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-100 text-rose-700">Overdue</span>' : ''}
+                                ${aging > 7 ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-100 text-amber-800">Stagnan ${aging} hari</span>` : ''}
+                            </div>
+                            <div class="flex items-center gap-2 flex-wrap text-xs text-slate-500">
+                                <span>${escapeHTML(getCategoryObject(t.categoryId).name)}</span>
+                                <span>&bull;</span>
+                                <span>Status: <strong class="text-slate-700">${escapeHTML(t.status)}</strong></span>
+                                <span>&bull;</span>
+                                <span>Due: <strong class="${overdue ? 'text-rose-600' : 'text-slate-700'}">${formatDisplayDate(t.dueDate)}</strong></span>
+                            </div>
+                        </div>
+                        <button type="button" onclick="openTaskModal('${t.id}')" class="self-start sm:self-center shrink-0 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-xl transition cursor-pointer">
+                            Tindak Lanjuti
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function renderAnalyticsView() {
+            const bounds = getAnalyticsDateBounds();
+            const periodLabelEl = document.getElementById('analytics-active-period-label');
+            if (periodLabelEl) periodLabelEl.textContent = `Periode: ${bounds.label}`;
+
+            const tzBadge = document.querySelector('#analytics-timezone-badge span');
+            if (tzBadge) {
+                try {
+                    tzBadge.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Zona Waktu Lokal';
+                } catch (e) {
+                    tzBadge.textContent = 'Zona Waktu Lokal';
+                }
+            }
+
+            const start7 = getRelativeDateStr(-6);
+            const start30 = getRelativeDateStr(-29);
+            const today = getTodayStr();
+
+            const tasks7d = tasks.filter(t => {
+                const c = (t.createdAt || t.dueDate || '').split('T')[0];
+                return c >= start7 && c <= today;
+            });
+            const tasks30d = tasks.filter(t => {
+                const c = (t.createdAt || t.dueDate || '').split('T')[0];
+                return c >= start30 && c <= today;
+            });
+
+            const periodTasks = getTasksInAnalyticsPeriod(bounds);
+            const periodDone = periodTasks.filter(t => t.status === 'Done');
+            const periodOverdue = periodTasks.filter(t => isTaskOverdue(t));
+            const completionRate = periodTasks.length > 0 ? Math.round((periodDone.length / periodTasks.length) * 100) : 0;
+
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('analytics-total-all', formatCompactNumber(tasks.length));
+            setTxt('analytics-total-7d', formatCompactNumber(tasks7d.length));
+            setTxt('analytics-total-30d', formatCompactNumber(tasks30d.length));
+            setTxt('analytics-period-done', formatCompactNumber(periodDone.length));
+            setTxt('analytics-period-overdue', formatCompactNumber(periodOverdue.length));
+            setTxt('analytics-period-rate', `${completionRate}%`);
+            setTxt('analytics-sub-rate', `${periodDone.length} / ${periodTasks.length} task periode`);
+
+            const rateBar = document.getElementById('analytics-period-rate-bar');
+            if (rateBar) rateBar.style.width = `${completionRate}%`;
+
+            renderAnalyticsCharts(bounds, periodTasks);
+            renderAnalyticsWatchlist();
+            lucide.createIcons();
+        }
+
+        function renderAnalyticsCharts(bounds, periodTasks) {
+            if (typeof Chart === 'undefined') return;
+
+            // 1. Tren Dibuat vs Diselesaikan
+            const dateKeys = [];
+            const cursor = new Date(bounds.start + 'T00:00:00');
+            const endDateObj = new Date(bounds.end + 'T00:00:00');
+            while (cursor <= endDateObj && dateKeys.length <= 95) {
+                const y = cursor.getFullYear();
+                const m = String(cursor.getMonth() + 1).padStart(2, '0');
+                const d = String(cursor.getDate()).padStart(2, '0');
+                dateKeys.push(`${y}-${m}-${d}`);
+                cursor.setDate(cursor.getDate() + 1);
+            }
+
+            const createdSeries = dateKeys.map(dk => tasks.filter(t => (t.createdAt || '').split('T')[0] === dk).length);
+            const completedSeries = dateKeys.map(dk => tasks.filter(t => t.status === 'Done' && (t.completedAt || t.dueDate || '').split('T')[0] === dk).length);
+
+            const totalCreatedInRange = createdSeries.reduce((a, b) => a + b, 0);
+            const totalDoneInRange = completedSeries.reduce((a, b) => a + b, 0);
+            const balanceBadge = document.getElementById('analytics-trend-balance-badge');
+            if (balanceBadge) {
+                balanceBadge.innerHTML = `<span>Dibuat: <strong>${totalCreatedInRange}</strong> &bull; Selesai: <strong>${totalDoneInRange}</strong></span>`;
+            }
+
+            const trendEmpty = document.getElementById('analytics-trend-empty');
+            const trendWrap = document.getElementById('analytics-trend-canvas-wrap');
+            if (totalCreatedInRange === 0 && totalDoneInRange === 0) {
+                trendEmpty?.classList.remove('hidden');
+                trendWrap?.classList.add('hidden');
+            } else {
+                trendEmpty?.classList.add('hidden');
+                trendWrap?.classList.remove('hidden');
+
+                const ctxTrend = document.getElementById('analytics-chart-trend');
+                if (ctxTrend) {
+                    if (analyticsCharts.trend) analyticsCharts.trend.destroy();
+                    analyticsCharts.trend = new Chart(ctxTrend, {
+                        type: 'line',
+                        data: {
+                            labels: dateKeys.map(dk => dk.slice(5)),
+                            datasets: [
+                                {
+                                    label: 'Task Dibuat',
+                                    data: createdSeries,
+                                    borderColor: '#2563eb',
+                                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                                    tension: 0.3,
+                                    fill: true
+                                },
+                                {
+                                    label: 'Task Diselesaikan',
+                                    data: completedSeries,
+                                    borderColor: '#10b981',
+                                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                    tension: 0.3,
+                                    fill: true
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: { beginAtZero: true, ticks: { precision: 0 } },
+                                x: { grid: { display: false } }
+                            }
+                        }
+                    });
+                }
+            }
+
+            // 2. Distribusi Status (Klik untuk Drill-Down)
+            const statusLabels = ['Plan', 'To Do', 'In Progress', 'Done', 'Blocked'];
+            const statusCounts = statusLabels.map(st => periodTasks.filter(t => t.status === st).length);
+            const statusEmpty = document.getElementById('analytics-status-empty');
+            const statusWrap = document.getElementById('analytics-status-canvas-wrap');
+
+            if (periodTasks.length === 0) {
+                statusEmpty?.classList.remove('hidden');
+                statusWrap?.classList.add('hidden');
+            } else {
+                statusEmpty?.classList.add('hidden');
+                statusWrap?.classList.remove('hidden');
+                const ctxSt = document.getElementById('analytics-chart-status');
+                if (ctxSt) {
+                    if (analyticsCharts.status) analyticsCharts.status.destroy();
+                    analyticsCharts.status = new Chart(ctxSt, {
+                        type: 'doughnut',
+                        data: {
+                            labels: statusLabels,
+                            datasets: [{
+                                data: statusCounts,
+                                backgroundColor: ['#9333ea', '#64748b', '#2563eb', '#10b981', '#e11d48'],
+                                borderWidth: 2,
+                                borderColor: '#ffffff'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            onClick: (_, elements) => {
+                                if (elements.length > 0) {
+                                    const chosenStatus = statusLabels[elements[0].index];
+                                    openAnalyticsDrilldown('status:' + chosenStatus);
+                                }
+                            },
+                            plugins: { legend: { position: 'bottom' } }
+                        }
+                    });
+                }
+            }
+
+            // 3. Distribusi Kategori (Maksimal 6 Teratas)
+            const allCats = [...categories, { id: UNCATEGORIZED_ID, name: 'Tanpa Kategori', color: 'slate' }];
+            const catItems = allCats
+                .map(c => ({
+                    id: c.id,
+                    name: c.name,
+                    count: periodTasks.filter(t => (t.categoryId || UNCATEGORIZED_ID) === c.id).length,
+                    hex: getColorMeta(c.color).hex
+                }))
+                .filter(i => i.count > 0)
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 6);
+
+            const catEmpty = document.getElementById('analytics-category-empty');
+            const catWrap = document.getElementById('analytics-category-canvas-wrap');
+            if (catItems.length === 0) {
+                catEmpty?.classList.remove('hidden');
+                catWrap?.classList.add('hidden');
+            } else {
+                catEmpty?.classList.add('hidden');
+                catWrap?.classList.remove('hidden');
+                const ctxCat = document.getElementById('analytics-chart-category');
+                if (ctxCat) {
+                    if (analyticsCharts.category) analyticsCharts.category.destroy();
+                    analyticsCharts.category = new Chart(ctxCat, {
+                        type: 'bar',
+                        data: {
+                            labels: catItems.map(i => i.name),
+                            datasets: [{
+                                label: 'Task',
+                                data: catItems.map(i => i.count),
+                                backgroundColor: catItems.map(i => i.hex),
+                                borderRadius: 8
+                            }]
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            onClick: (_, elements) => {
+                                if (elements.length > 0) {
+                                    const chosenCat = catItems[elements[0].index];
+                                    openAnalyticsDrilldown('category:' + chosenCat.id);
+                                }
+                            },
+                            plugins: { legend: { display: false } },
+                            scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+                        }
+                    });
+                }
+            }
+
+            // 4. Distribusi Prioritas
+            const prioLabels = ['Urgent', 'High', 'Medium', 'Low'];
+            const prioCounts = prioLabels.map(p => periodTasks.filter(t => t.priority === p).length);
+            const prioEmpty = document.getElementById('analytics-priority-empty');
+            const prioWrap = document.getElementById('analytics-priority-canvas-wrap');
+
+            if (periodTasks.length === 0) {
+                prioEmpty?.classList.remove('hidden');
+                prioWrap?.classList.add('hidden');
+            } else {
+                prioEmpty?.classList.add('hidden');
+                prioWrap?.classList.remove('hidden');
+                const ctxPrio = document.getElementById('analytics-chart-priority');
+                if (ctxPrio) {
+                    if (analyticsCharts.priority) analyticsCharts.priority.destroy();
+                    analyticsCharts.priority = new Chart(ctxPrio, {
+                        type: 'bar',
+                        data: {
+                            labels: prioLabels,
+                            datasets: [{
+                                label: 'Jumlah Task',
+                                data: prioCounts,
+                                backgroundColor: ['#e11d48', '#f97316', '#f59e0b', '#94a3b8'],
+                                borderRadius: 8,
+                                barThickness: 36
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            onClick: (_, elements) => {
+                                if (elements.length > 0) {
+                                    const chosenPrio = prioLabels[elements[0].index];
+                                    openAnalyticsDrilldown('priority:' + chosenPrio);
+                                }
+                            },
+                            plugins: { legend: { display: false } },
+                            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                        }
+                    });
+                }
+            }
+        }
+
+        function openAnalyticsDrilldown(filterType) {
+            const bounds = getAnalyticsDateBounds();
+            const periodTasks = getTasksInAnalyticsPeriod(bounds);
+            let matched = [];
+            let title = 'Detail Task';
+            let subtitle = `Periode: ${bounds.label}`;
+
+            if (filterType === 'all') {
+                matched = [...tasks];
+                title = 'Seluruh Task Aktif';
+                subtitle = 'Semua data task yang tersimpan';
+            } else if (filterType === '7d') {
+                const start7 = getRelativeDateStr(-6);
+                const today = getTodayStr();
+                matched = tasks.filter(t => {
+                    const c = (t.createdAt || t.dueDate || '').split('T')[0];
+                    return c >= start7 && c <= today;
+                });
+                title = 'Task Dibuat 7 Hari Terakhir';
+            } else if (filterType === '30d') {
+                const start30 = getRelativeDateStr(-29);
+                const today = getTodayStr();
+                matched = tasks.filter(t => {
+                    const c = (t.createdAt || t.dueDate || '').split('T')[0];
+                    return c >= start30 && c <= today;
+                });
+                title = 'Task Dibuat 30 Hari Terakhir';
+            } else if (filterType === 'period_done') {
+                matched = periodTasks.filter(t => t.status === 'Done');
+                title = 'Task Selesai pada Periode';
+            } else if (filterType === 'period_overdue') {
+                matched = periodTasks.filter(t => isTaskOverdue(t));
+                title = 'Task Overdue pada Periode';
+            } else if (filterType === 'period_all') {
+                matched = periodTasks;
+                title = 'Semua Task pada Periode';
+            } else if (filterType.startsWith('status:')) {
+                const st = filterType.split(':')[1];
+                matched = periodTasks.filter(t => t.status === st);
+                title = `Task dengan Status: ${st}`;
+            } else if (filterType.startsWith('category:')) {
+                const catId = filterType.split(':')[1];
+                matched = periodTasks.filter(t => (t.categoryId || UNCATEGORIZED_ID) === catId);
+                title = `Kategori: ${getCategoryObject(catId).name}`;
+            } else if (filterType.startsWith('priority:')) {
+                const pr = filterType.split(':')[1];
+                matched = periodTasks.filter(t => t.priority === pr);
+                title = `Prioritas: ${pr}`;
+            }
+
+            const modal = document.getElementById('drilldown-modal');
+            const titleEl = document.getElementById('drilldown-modal-title');
+            const countEl = document.getElementById('drilldown-modal-count');
+            const subEl = document.getElementById('drilldown-modal-subtitle');
+            const bodyEl = document.getElementById('drilldown-modal-body');
+
+            if (titleEl) titleEl.textContent = title;
+            if (countEl) countEl.textContent = `${matched.length} task`;
+            if (subEl) subEl.textContent = subtitle;
+
+            if (bodyEl) {
+                if (matched.length === 0) {
+                    bodyEl.innerHTML = `<p class="py-10 text-center text-sm text-slate-400">Tidak ada task pada kriteria ini.</p>`;
+                } else {
+                    bodyEl.innerHTML = matched.map(t => `
+                        <div class="py-3 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-900 truncate">${escapeHTML(t.title)}</p>
+                                <div class="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                                    <span>${escapeHTML(getCategoryObject(t.categoryId).name)}</span>
+                                    <span>&bull;</span>
+                                    <span>Due: ${formatDisplayDate(t.dueDate)}</span>
+                                </div>
+                            </div>
+                            <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusStyleClasses(t.status)}">
+                                ${escapeHTML(t.status)}
+                            </span>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            modal?.classList.remove('hidden');
+        }
+
+        function closeDrilldownModal() {
+            document.getElementById('drilldown-modal')?.classList.add('hidden');
+        }
+
+        function exportAnalyticsCSV() {
+            const bounds = getAnalyticsDateBounds();
+            const periodTasks = getTasksInAnalyticsPeriod(bounds);
+            if (periodTasks.length === 0) {
+                showToast('Tidak ada data task pada periode ini untuk diekspor.', 'error');
+                return;
+            }
+
+            const headers = ['ID', 'Judul Task', 'Kategori', 'Prioritas', 'Status', 'Tanggal Dibuat', 'Due Date'];
+            const rows = periodTasks.map(t => [
+                t.id,
+                `"${(t.title || '').replace(/"/g, '""')}"`,
+                `"${getCategoryObject(t.categoryId).name.replace(/"/g, '""')}"`,
+                t.priority,
+                t.status,
+                (t.createdAt || '').split('T')[0],
+                t.dueDate || ''
+            ]);
+
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `analitik-task-${getTodayStr()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('Data analitik berhasil diekspor ke CSV.', 'success');
+        }
+
+        // =====================================================================
+        // 12. MANAJEMEN KATEGORI (TAMBAH, EDIT, HAPUS & MIGRASI AMAN)
+        // =====================================================================
+        function renderCategoryManagerList() {
+            const container = document.getElementById('category-list-container');
+            const countBadge = document.getElementById('total-categories-count');
+            if (!container) return;
+
+            if (countBadge) {
+                countBadge.textContent = `${categories.length} kategori`;
+            }
+
+            const uncategorizedCount = tasks.filter(t => !t.categoryId || t.categoryId === UNCATEGORIZED_ID).length;
+
+            const rowsHTML = categories.map(cat => {
+                const usageCount = tasks.filter(t => t.categoryId === cat.id).length;
+                const meta = getColorMeta(cat.color);
+                return `
+                    <div class="p-4 bg-white hover:bg-slate-50/70 transition flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-3.5 h-3.5 rounded-full ${meta.dot} shrink-0"></span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-900 truncate">${escapeHTML(cat.name)}</p>
+                                <p class="text-xs text-slate-500">${usageCount} task menggunakan kategori ini</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="startEditCategory('${cat.id}')" title="Edit Kategori"
+                                class="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="confirmDeleteCategory('${cat.id}')" title="Hapus Kategori"
+                                class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const uncategorizedHTML = `
+                <div class="p-4 bg-slate-50/60 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-3.5 h-3.5 rounded-full bg-slate-400 shrink-0"></span>
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-slate-700">Tanpa Kategori</p>
+                            <p class="text-xs text-slate-500">${uncategorizedCount} task &bull; Kategori bawaan sistem</p>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 text-[11px] font-medium rounded-full bg-slate-200/70 text-slate-600">Default</span>
+                </div>
+            `;
+
+            container.innerHTML = rowsHTML + uncategorizedHTML;
+            lucide.createIcons();
+        }
+
+        async function handleCategoryFormSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-cat-id').value.trim();
+            const rawName = document.getElementById('cat-name-input').value.trim();
+            const color = document.getElementById('cat-color-input').value;
+            const errEl = document.getElementById('cat-form-error');
+            const errText = document.getElementById('cat-form-error-text');
+
+            if (!rawName) {
+                if (errText) errText.textContent = 'Nama kategori wajib diisi.';
+                errEl?.classList.remove('hidden');
+                return;
+            }
+
+            const normalized = rawName.toLowerCase();
+            const duplicate = categories.some(c => c.id !== editId && c.name.trim().toLowerCase() === normalized);
+            if (duplicate || normalized === 'tanpa kategori') {
+                if (errText) errText.textContent = `Kategori "${rawName}" sudah tersedia. Gunakan nama lain.`;
+                errEl?.classList.remove('hidden');
+                return;
+            }
+
+            errEl?.classList.add('hidden');
+
+            if (isAppsScriptEnv) {
+                setSyncLoading(true);
+                try {
+                    const res = await callServer('saveCategory', [{ id: editId, name: rawName, color, icon: 'tag' }]);
+                    applyBackendResponse(res);
+                    resetCategoryForm();
+                    showToast(editId ? `Kategori "${rawName}" diperbarui di Google Sheets.` : `Kategori "${rawName}" ditambahkan ke Google Sheets.`, 'success');
+                } catch (err) {
+                    showToast('Gagal menyimpan kategori: ' + err.message, 'error');
+                } finally {
+                    setSyncLoading(false);
+                }
+                return;
+            }
+
+            if (editId) {
+                const idx = categories.findIndex(c => c.id === editId);
+                if (idx !== -1) {
+                    categories[idx].name = rawName;
+                    categories[idx].color = color;
+                    showToast(`Kategori diperbarui menjadi "${rawName}".`, 'success');
+                }
+            } else {
+                categories.push({
+                    id: 'cat_' + Date.now(),
+                    name: rawName,
+                    color: color,
+                    icon: 'tag'
+                });
+                showToast(`Kategori "${rawName}" berhasil ditambahkan.`, 'success');
+            }
+
+            saveLocalBackup();
+            resetCategoryForm();
+            refreshAllUI();
+        }
+
+        function startEditCategory(catId) {
+            const cat = categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            document.getElementById('edit-cat-id').value = cat.id;
+            document.getElementById('cat-name-input').value = cat.name;
+            document.getElementById('cat-color-input').value = cat.color || 'blue';
+            document.getElementById('cat-form-title').textContent = `Edit Kategori: ${cat.name}`;
+            document.getElementById('cat-submit-btn').textContent = 'Simpan';
+            document.getElementById('cancel-edit-cat-btn')?.classList.remove('hidden');
+            document.getElementById('cat-form-error')?.classList.add('hidden');
+            document.getElementById('cat-name-input')?.focus();
+        }
+
+        function resetCategoryForm() {
+            document.getElementById('edit-cat-id').value = '';
+            document.getElementById('cat-name-input').value = '';
+            document.getElementById('cat-color-input').value = 'blue';
+            document.getElementById('cat-form-title').textContent = 'Tambah Kategori Baru';
+            document.getElementById('cat-submit-btn').textContent = 'Tambah';
+            document.getElementById('cancel-edit-cat-btn')?.classList.add('hidden');
+            document.getElementById('cat-form-error')?.classList.add('hidden');
+        }
+
+        function confirmDeleteCategory(catId) {
+            const cat = categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            const affectedTasks = tasks.filter(t => t.categoryId === catId);
+            const otherCategories = categories.filter(c => c.id !== catId);
+
+            openConfirmModal({
+                title: `Hapus Kategori "${cat.name}"?`,
+                message: affectedTasks.length > 0
+                    ? `Kategori ini sedang digunakan oleh ${affectedTasks.length} task. Pilih tujuan pemindahan task agar data tidak hilang:`
+                    : `Kategori "${cat.name}" belum digunakan oleh task mana pun dan akan dihapus permanen.`,
+                confirmLabel: 'Hapus Kategori',
+                showMigration: affectedTasks.length > 0,
+                migrationOptions: [
+                    { value: UNCATEGORIZED_ID, label: 'Pindahkan ke "Tanpa Kategori"' },
+                    ...otherCategories.map(c => ({ value: c.id, label: `Pindahkan ke "${c.name}"` }))
+                ],
+                onConfirm: async (targetCatId) => {
+                    const destination = targetCatId || UNCATEGORIZED_ID;
+                    if (isAppsScriptEnv) {
+                        setSyncLoading(true);
+                        try {
+                            const res = await callServer('deleteCategoryAndMigrate', [catId, destination]);
+                            applyBackendResponse(res);
+                            if (document.getElementById('edit-cat-id').value === catId) {
+                                resetCategoryForm();
+                            }
+                            showToast(`Kategori "${cat.name}" dihapus & task dimigrasikan.`, 'success');
+                        } catch (err) {
+                            showToast('Gagal menghapus kategori: ' + err.message, 'error');
+                        } finally {
+                            setSyncLoading(false);
+                        }
+                        return;
+                    }
+
+                    if (affectedTasks.length > 0) {
+                        tasks.forEach(t => {
+                            if (t.categoryId === catId) {
+                                t.categoryId = destination;
+                            }
+                        });
+                    }
+                    categories = categories.filter(c => c.id !== catId);
+                    saveLocalBackup();
+                    if (document.getElementById('edit-cat-id').value === catId) {
+                        resetCategoryForm();
+                    }
+                    refreshAllUI();
+                    showToast(`Kategori "${cat.name}" berhasil dihapus.`, 'success');
+                }
+            });
+        }
+
+        // =====================================================================
+        // 13. MODAL KONFIRMASI & TOAST NOTIFICATION
+        // =====================================================================
+        let pendingConfirmCallback = null;
+
+        function openConfirmModal({ title, message, confirmLabel = 'Ya, Lanjutkan', showMigration = false, migrationOptions = [], onConfirm }) {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('confirm-modal-title');
+            const msgEl = document.getElementById('confirm-modal-message');
+            const btnEl = document.getElementById('confirm-action-btn');
+            const migBox = document.getElementById('category-migration-box');
+            const migSelect = document.getElementById('migration-target-category');
+
+            if (titleEl) titleEl.textContent = title;
+            if (msgEl) msgEl.textContent = message;
+            if (btnEl) btnEl.textContent = confirmLabel;
+
+            if (showMigration && migBox && migSelect) {
+                migBox.classList.remove('hidden');
+                migSelect.innerHTML = migrationOptions.map(opt =>
+                    `<option value="${opt.value}">${escapeHTML(opt.label)}</option>`
+                ).join('');
+            } else if (migBox) {
+                migBox.classList.add('hidden');
+            }
+
+            pendingConfirmCallback = onConfirm;
+            if (btnEl) {
+                btnEl.onclick = async () => {
+                    const selectedTarget = migSelect ? migSelect.value : null;
+                    const callback = pendingConfirmCallback;
+                    closeConfirmModal();
+                    if (typeof callback === 'function') {
+                        await callback(selectedTarget);
+                    }
+                };
+            }
+
+            modal?.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal')?.classList.add('hidden');
+            pendingConfirmCallback = null;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                info: 'info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || icons.info}" class="w-4 h-4 shrink-0"></i>
+                <span class="flex-1">${escapeHTML(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // =====================================================================
+        // 14. INISIALISASI APLIKASI
+        // =====================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initSidebarState();
+            updateHeaderDate();
+            populateColorSelects();
+            bindFilterEvents();
+            syncFromBackend(false);
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeMobileSidebar();
+                closeTaskModal();
+                closeDrilldownModal();
+                closeConfirmModal();
+            }
+        });
+    </script>
+</body>
+</html>
