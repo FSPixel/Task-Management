@@ -23,7 +23,7 @@ Aplikasi untuk mencatat, melacak, dan mengelola task operasional secara terorgan
 | Done    | Task sudah selesai                        |
 
 ## 📂 Struktur Proyek
-text
+```text
 /
 ├── src/          # Source code aplikasi (atau scripts/ jika menggunakan GAS)
 ├── docs/         # Panduan pengguna, SOP task operasional, dan catatan
